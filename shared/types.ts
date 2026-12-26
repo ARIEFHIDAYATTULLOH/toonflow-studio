@@ -181,7 +181,7 @@ export interface AppSettings {
   tiktokRedirectUri: string;
   tiktokAccessToken: string;
   tiktokRefreshToken: string;
-  tiktokPostMode: 'DIRECT_POST' | 'INBOX_DRAFT';
+  tiktokPostMode: 'DIRECT_POST' | 'DIRECT_POST_PRIVATE' | 'INBOX_DRAFT';
   tiktokUsername: string;
   facebookPageId: string;
   facebookPageAccessToken: string;

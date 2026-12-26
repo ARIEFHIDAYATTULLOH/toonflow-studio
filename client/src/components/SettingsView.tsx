@@ -300,8 +300,9 @@ export function SettingsView({ onSaved }: { onSaved: () => void }) {
                 onChange={(e) => setS({ ...s, tiktokPostMode: e.target.value as any })}
                 className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-[11px] text-slate-200"
               >
-                <option value="INBOX_DRAFT">Mode: Inbox Draft (sebelum audit)</option>
-                <option value="DIRECT_POST">Mode: Direct Post (sudah audit)</option>
+                <option value="INBOX_DRAFT">Mode: Inbox Draft (HP Notifikasi)</option>
+                <option value="DIRECT_POST_PRIVATE">Mode: Direct Post Privat (Tab Gembok Profil)</option>
+                <option value="DIRECT_POST">Mode: Direct Post Publik (sudah audit)</option>
               </select>
               <button
                 onClick={handleConnectTikTok}
