@@ -48,17 +48,6 @@ export function SettingsView({ onSaved }: { onSaved: () => void }) {
     }
   };
 
-  const handleTestFb = async () => {
-    try {
-      const info = await api.testFacebook(s.facebookPageId, s.facebookPageAccessToken);
-      setS({ ...s, facebookPageName: info.name, facebookConnected: true });
-      setMsg(`✅ Facebook Page "${info.name}" berhasil terhubung!`);
-      onSaved();
-    } catch (err) {
-      setMsg(`Facebook gagal: ${(err as Error).message}`);
-    }
-  };
-
   const handleCopyGithubSecrets = async () => {
     const lines = [
       `CHANNEL_HANDLE=${s.channelHandle}`,
@@ -78,8 +67,6 @@ export function SettingsView({ onSaved }: { onSaved: () => void }) {
       s.tiktokAccessToken ? `TIKTOK_ACCESS_TOKEN=${s.tiktokAccessToken}` : '',
       s.tiktokRefreshToken ? `TIKTOK_REFRESH_TOKEN=${s.tiktokRefreshToken}` : '',
       `TIKTOK_POST_MODE=${s.tiktokPostMode}`,
-      s.facebookPageId ? `FACEBOOK_PAGE_ID=${s.facebookPageId}` : '',
-      s.facebookPageAccessToken ? `FACEBOOK_PAGE_ACCESS_TOKEN=${s.facebookPageAccessToken}` : '',
     ].filter(Boolean);
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
@@ -313,46 +300,13 @@ export function SettingsView({ onSaved }: { onSaved: () => void }) {
             </div>
           </div>
 
-          {/* Facebook */}
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-blue-400 flex items-center gap-1.5">
-                <KeyRound className="w-3.5 h-3.5" /> Facebook Page Reels (Graph API v21)
-              </span>
-              <span className={s.facebookConnected ? 'text-emerald-400 font-semibold' : 'text-amber-300'}>
-                {s.facebookConnected ? `✅ ${s.facebookPageName}` : 'Belum terhubung'}
-              </span>
-            </div>
-            <input
-              value={s.facebookPageId}
-              onChange={(e) => setS({ ...s, facebookPageId: e.target.value })}
-              placeholder="Facebook Page ID"
-              className="w-full px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
-            />
-            <input
-              type="password"
-              value={s.facebookPageAccessToken}
-              onChange={(e) => setS({ ...s, facebookPageAccessToken: e.target.value })}
-              placeholder="Long-lived Page Access Token"
-              className="w-full px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
-            />
-            <div className="flex justify-end">
-              <button
-                onClick={handleTestFb}
-                className="px-3 py-1.5 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 border border-blue-500/30 text-blue-300 font-semibold cursor-pointer"
-              >
-                Tes & Simpan Koneksi FB
-              </button>
-            </div>
-          </div>
-
           {/* GitHub Actions Helper */}
           <div className="bg-slate-900 border border-emerald-500/30 rounded-2xl p-4 space-y-2 text-xs">
             <div className="font-bold text-emerald-300">
               Siapkan untuk GitHub Actions (Tanpa PC Menyala)
             </div>
             <p className="text-slate-400 leading-relaxed">
-              Setelah OAuth YouTube/TikTok/Facebook terhubung di sini, salin daftar token & kredensial Anda untuk dimasukkan ke <strong>GitHub Secrets</strong>. Lihat panduan lengkap di <code>GITHUB_AUTOPILOT_GUIDE.md</code>.
+              Setelah OAuth YouTube & TikTok terhubung di sini, salin daftar token & kredensial Anda untuk dimasukkan ke <strong>GitHub Secrets</strong>. Lihat panduan lengkap di <code>GITHUB_AUTOPILOT_GUIDE.md</code>.
             </p>
             <button
               onClick={handleCopyGithubSecrets}

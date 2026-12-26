@@ -161,7 +161,7 @@ export function StudioView({ activeProjectId, watermarkHandle, onProjectSaved }:
     if (!project) return;
     setMsg('Memproses upload / ekspor...');
     try {
-      const platforms = mode === 'export' ? (['export'] as const) : (['youtube', 'tiktok', 'facebook', 'export'] as const);
+      const platforms = mode === 'export' ? (['export'] as const) : (['youtube', 'tiktok', 'export'] as const);
       const res = await api.publishProject(project.id, [...platforms]);
       setProject(res.project);
       onProjectSaved();
@@ -329,7 +329,7 @@ export function StudioView({ activeProjectId, watermarkHandle, onProjectSaved }:
                       onClick={() => handlePublish('all')}
                       className="py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
                     >
-                      <Upload className="w-3 h-3" /> Upload 3 Platform
+                      <Upload className="w-3 h-3" /> Upload YT & TikTok
                     </button>
                     <button
                       onClick={() => handlePublish('export')}

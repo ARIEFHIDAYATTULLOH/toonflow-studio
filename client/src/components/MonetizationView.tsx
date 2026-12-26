@@ -36,10 +36,9 @@ export function MonetizationView() {
   // Conservative Indonesian short-form blended estimates
   const estYtShortsRp = (monthlyViews / 1000) * 650; // ~Rp 650 RPM avg ID Shorts
   const estTikTokRp = (monthlyViews / 1000) * 3200; // >60s Creator Rewards qualified blend
-  const estFbReelsRp = (monthlyViews / 1000) * 900;
   const estAffiliateOrders = Math.round(monthlyViews * 0.0004); // 0.04% conversion
   const estAffiliateRp = estAffiliateOrders * avgCommRp;
-  const totalEstRp = estYtShortsRp + estTikTokRp + estFbReelsRp + estAffiliateRp;
+  const totalEstRp = estYtShortsRp + estTikTokRp + estAffiliateRp;
 
   const fmt = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
 
@@ -56,13 +55,13 @@ export function MonetizationView() {
       <div className="bg-gradient-to-br from-amber-950/40 via-slate-900 to-emerald-950/40 border border-amber-500/25 rounded-2xl p-5 space-y-4">
         <div className="flex items-center gap-2 text-sm font-bold text-amber-300">
           <Calculator className="w-4 h-4" />
-          Simulasi Potensi Penghasilan Bulanan (3 Platform + Affiliate)
+          Simulasi Potensi Penghasilan Bulanan (YouTube + TikTok + Affiliate)
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-3">
             <div>
               <div className="flex justify-between text-xs mb-1">
-                <span className="text-slate-300">Rata-rata Total Views / Hari (gabungan 3 platform)</span>
+                <span className="text-slate-300">Rata-rata Total Views / Hari (gabungan YT & TikTok)</span>
                 <span className="font-mono text-white font-bold">{viewsPerDay.toLocaleString('id-ID')}</span>
               </div>
               <input
@@ -97,8 +96,8 @@ export function MonetizationView() {
               <div className="text-sm font-bold text-cyan-300 mt-1">{fmt(estTikTokRp)}</div>
             </div>
             <div className="bg-slate-950/70 rounded-xl p-3 border border-slate-800">
-              <div className="text-slate-400">YouTube Shorts + FB</div>
-              <div className="text-sm font-bold text-red-300 mt-1">{fmt(estYtShortsRp + estFbReelsRp)}</div>
+              <div className="text-slate-400">YouTube Shorts</div>
+              <div className="text-sm font-bold text-red-300 mt-1">{fmt(estYtShortsRp)}</div>
             </div>
             <div className="bg-slate-950/70 rounded-xl p-3 border border-slate-800">
               <div className="text-slate-400">Affiliate (~{estAffiliateOrders} order)</div>

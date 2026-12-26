@@ -141,7 +141,7 @@ export const DEFAULT_SCHEDULE: ScheduleConfig = {
     'pertanian', // Fri
     'fakta_unik', // Sat
   ],
-  autoPublishPlatforms: ['youtube', 'tiktok', 'facebook', 'export'],
+  autoPublishPlatforms: ['youtube', 'tiktok', 'export'],
 };
 
 function seedDefaults(): void {

@@ -48,7 +48,7 @@ export function DashboardView({ data, onRefresh, onOpenProject, onNavigate }: Pr
   const handlePublish = async (proj: VideoProject) => {
     setPublishingId(proj.id);
     try {
-      const res = await api.publishProject(proj.id, ['youtube', 'tiktok', 'facebook', 'export']);
+      const res = await api.publishProject(proj.id, ['youtube', 'tiktok', 'export']);
       const ok = res.logs.filter((l) => l.status === 'success').length;
       const exp = res.logs.filter((l) => l.status === 'exported').length;
       setStatusMsg(`Selesai proses upload "${proj.title}": ${ok} tayang langsung, ${exp} disimpan ke folder siap unggah.`);
@@ -83,7 +83,7 @@ export function DashboardView({ data, onRefresh, onOpenProject, onNavigate }: Pr
             </h1>
             <p className="text-sm text-slate-300 leading-relaxed">
               Pilih ide otomatis, buat narasi storytelling Indonesia, render animasi kartun 1080×1920 30fps,
-              lalu jadwalkan ke <strong>YouTube Shorts</strong>, <strong>TikTok</strong>, dan <strong>Facebook Reels</strong> di jam prime time WIB.
+              lalu jadwalkan ke <strong>YouTube Shorts</strong> dan <strong>TikTok</strong> di jam prime time WIB.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
@@ -160,13 +160,13 @@ export function DashboardView({ data, onRefresh, onOpenProject, onNavigate }: Pr
             {data?.schedule.enabled ? '🟢 Autopilot Aktif' : '⚪ Mode Manual'}
           </div>
           <div className="text-[11px] text-slate-400 mt-1.5 font-mono">
-            YT {data?.schedule.youtubeTime} • TT {data?.schedule.tiktokTime} • FB {data?.schedule.facebookTime}
+            YT {data?.schedule.youtubeTime} • TT {data?.schedule.tiktokTime}
           </div>
         </div>
       </div>
 
       {/* Platform Connection Strip */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {[
           {
             id: 'youtube',
@@ -181,13 +181,6 @@ export function DashboardView({ data, onRefresh, onOpenProject, onNavigate }: Pr
             connected: data?.connections.tiktok,
             sub: data?.connections.tiktokUsername || `Mode: ${data?.connections.tiktokPostMode || 'INBOX_DRAFT'}`,
             color: 'cyan',
-          },
-          {
-            id: 'facebook',
-            name: 'Facebook Reels',
-            connected: data?.connections.facebook,
-            sub: data?.connections.facebookPageName || `Slot ${data?.schedule.facebookTime} WIB`,
-            color: 'blue',
           },
         ].map((p) => (
           <button
@@ -302,7 +295,7 @@ export function DashboardView({ data, onRefresh, onOpenProject, onNavigate }: Pr
                         <button
                           onClick={() => handlePublish(proj)}
                           disabled={publishingId === proj.id}
-                          title="Upload / Simpan Paket 3 Platform"
+                          title="Upload / Simpan Paket YT & TikTok"
                           className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/30 text-emerald-300 text-xs transition cursor-pointer"
                         >
                           {publishingId === proj.id ? (

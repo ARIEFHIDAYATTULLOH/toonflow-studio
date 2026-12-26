@@ -117,7 +117,7 @@ async function main() {
   console.log(`[CI] Target niche: ${niche}`);
 
   // 4. Determine target platforms
-  const rawPlatforms = (process.env.TARGET_PLATFORMS || 'youtube,tiktok,facebook,export')
+  const rawPlatforms = (process.env.TARGET_PLATFORMS || 'youtube,tiktok,export')
     .split(',')
     .map((p) => p.trim().toLowerCase())
     .filter((p): p is PlatformId =>
