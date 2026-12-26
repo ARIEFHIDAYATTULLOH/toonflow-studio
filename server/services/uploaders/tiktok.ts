@@ -1,30 +1,52 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import type { AppSettings, VideoProject } from '../../../shared/types.js';
 import { getSettings, listAffiliates, updateSettings } from '../../db.js';
 
+let pendingCodeVerifier = '';
+
 export function buildTikTokAuthUrl(settings: AppSettings): string {
+  // TikTok Login Kit for Desktop requires PKCE with HEX-encoded SHA-256 code_challenge
+  pendingCodeVerifier = crypto.randomBytes(32).toString('hex');
+  const codeChallenge = crypto
+    .createHash('sha256')
+    .update(pendingCodeVerifier)
+    .digest('hex');
+
+  const scopes =
+    settings.tiktokPostMode === 'DIRECT_POST'
+      ? 'user.info.basic,video.upload,video.publish'
+      : 'user.info.basic,video.upload';
+
   const params = new URLSearchParams({
     client_key: settings.tiktokClientKey,
     response_type: 'code',
-    scope: 'user.info.basic,video.upload,video.publish',
+    scope: scopes,
     redirect_uri: settings.tiktokRedirectUri,
     state: 'toonflow_oauth',
+    code_challenge: codeChallenge,
+    code_challenge_method: 'S256',
   });
   return `https://www.tiktok.com/v2/auth/authorize/?${params.toString()}`;
 }
 
 export async function exchangeTikTokCode(code: string): Promise<{ username: string }> {
   const settings = getSettings();
+  const bodyParams: Record<string, string> = {
+    client_key: settings.tiktokClientKey,
+    client_secret: settings.tiktokClientSecret,
+    code,
+    grant_type: 'authorization_code',
+    redirect_uri: settings.tiktokRedirectUri,
+  };
+  if (pendingCodeVerifier) {
+    bodyParams.code_verifier = pendingCodeVerifier;
+  }
+
   const res = await fetch('https://open.tiktokapis.com/v2/oauth/token/', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_key: settings.tiktokClientKey,
-      client_secret: settings.tiktokClientSecret,
-      code,
-      grant_type: 'authorization_code',
-      redirect_uri: settings.tiktokRedirectUri,
-    }),
+    body: new URLSearchParams(bodyParams),
   });
   const data: any = await res.json();
   if (!res.ok || !data.access_token) {
