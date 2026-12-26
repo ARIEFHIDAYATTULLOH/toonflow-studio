@@ -1,0 +1,66 @@
+name: ToonFlow Auto-Reply Comments
+
+on:
+  schedule:
+    # Cek & balas komentar baru setiap 3 jam (24 jam penuh tanpa PC menyala)
+    - cron: '0 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run (hanya tampilkan draf balasan tanpa memposting)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  auto-reply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Run AI Auto-Reply Comments
+        env:
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+          CHANNEL_HANDLE: ${{ secrets.CHANNEL_HANDLE }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          AFFILIATE_NAME: ${{ secrets.AFFILIATE_NAME }}
+          AFFILIATE_URL: ${{ secrets.AFFILIATE_URL }}
+          AFFILIATE_CTA: ${{ secrets.AFFILIATE_CTA }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          TIKTOK_BUSINESS_ACCESS_TOKEN: ${{ secrets.TIKTOK_BUSINESS_ACCESS_TOKEN }}
+          TIKTOK_BUSINESS_ID: ${{ secrets.TIKTOK_BUSINESS_ID }}
+        run: npm run ci:auto-reply
+
+      - name: Commit replied comment history
+        run: |
+          if [ -n "$(git status --porcelain data/ci-replied-comments.json)" ]; then
+            git config user.name "ToonFlow Autopilot Bot"
+            git config user.email "actions@github.com"
+            git add data/ci-replied-comments.json
+            git commit -m "chore: update replied comments history [skip ci]"
+            git push
+          else
+            echo "No replied comment history changes."
+          fi

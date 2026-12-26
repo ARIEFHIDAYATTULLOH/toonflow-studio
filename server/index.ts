@@ -32,6 +32,10 @@ import {
 import { buildYoutubeAuthUrl, exchangeYoutubeCode } from './services/uploaders/youtube.js';
 import { buildTikTokAuthUrl, exchangeTikTokCode } from './services/uploaders/tiktok.js';
 import { testFacebookPageConnection } from './services/uploaders/facebook.js';
+import {
+  autoReplyTikTokBusinessComments,
+  autoReplyYouTubeComments,
+} from './services/commentAutoReply.js';
 
 const PORT = Number(process.env.PORT || 3456);
 const app = express();
@@ -324,6 +328,21 @@ app.post('/api/auth/facebook/test', async (req, res) => {
     }
     const info = await testFacebookPageConnection(String(pageId), String(pageAccessToken));
     res.json({ connected: true, ...info });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// AI Auto-Reply Comments
+app.post('/api/comments/auto-reply', async (req, res) => {
+  try {
+    const dryRun = Boolean(req.body?.dryRun);
+    const repliedIds = new Set<string>();
+    const [youtube, tiktok] = await Promise.all([
+      autoReplyYouTubeComments(repliedIds, { dryRun, maxReplies: 10 }),
+      autoReplyTikTokBusinessComments(repliedIds, { dryRun, maxReplies: 10 }),
+    ]);
+    res.json({ youtube, tiktok });
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
   }

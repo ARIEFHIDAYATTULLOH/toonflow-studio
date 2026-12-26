@@ -10,7 +10,8 @@
     "build": "vite build && tsc -p tsconfig.server.json --noEmit",
     "start": "tsx server/index.ts",
     "test:pipeline": "tsx server/scripts/test-pipeline.ts",
-    "ci:autopilot": "tsx server/scripts/ci-autopilot.ts"
+    "ci:autopilot": "tsx server/scripts/ci-autopilot.ts",
+    "ci:auto-reply": "tsx server/scripts/ci-auto-reply.ts"
   },
   "dependencies": {
     "@napi-rs/canvas": "^0.1.68",

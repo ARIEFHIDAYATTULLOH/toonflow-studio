@@ -13,6 +13,7 @@ export function buildYoutubeAuthUrl(settings: AppSettings): string {
     scope: [
       'https://www.googleapis.com/auth/youtube.upload',
       'https://www.googleapis.com/auth/youtube.readonly',
+      'https://www.googleapis.com/auth/youtube.force-ssl',
     ].join(' '),
   });
   return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
@@ -56,7 +57,7 @@ export async function exchangeYoutubeCode(code: string): Promise<{ channelTitle:
   return { channelTitle };
 }
 
-async function getValidYoutubeAccessToken(): Promise<string> {
+export async function getValidYoutubeAccessToken(): Promise<string> {
   const settings = getSettings();
   if (!settings.youtubeRefreshToken && !settings.youtubeAccessToken) {
     throw new Error('YouTube belum terhubung. Buka Koneksi & Pengaturan untuk OAuth2.');

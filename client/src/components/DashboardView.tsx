@@ -7,6 +7,7 @@ import {
   Film,
   FolderDown,
   Loader2,
+  MessageSquareText,
   Play,
   Rocket,
   Sparkles,
@@ -28,8 +29,22 @@ export function DashboardView({ data, onRefresh, onOpenProject, onNavigate }: Pr
   const [autopilotNiche, setAutopilotNiche] = useState<NicheId | ''>('');
   const [starting, setStarting] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
+  const [replying, setReplying] = useState(false);
   const [playerProject, setPlayerProject] = useState<VideoProject | null>(null);
   const [publishingId, setPublishingId] = useState<string | null>(null);
+
+  const handleAutoReply = async () => {
+    setReplying(true);
+    setStatusMsg('Memeriksa komentar baru di YouTube & TikTok...');
+    try {
+      const res = await api.runAutoReplyComments(false);
+      setStatusMsg(`💬 YT: ${res.youtube.message} | TT: ${res.tiktok.message}`);
+    } catch (err) {
+      setStatusMsg(`Gagal balas komentar: ${(err as Error).message}`);
+    } finally {
+      setReplying(false);
+    }
+  };
 
   const handleRunAutopilot = async () => {
     setStarting(true);
@@ -110,6 +125,18 @@ export function DashboardView({ data, onRefresh, onOpenProject, onNavigate }: Pr
                 <Rocket className="w-4 h-4" />
               )}
               {data?.autopilotBusy ? 'Sedang Memproduksi...' : 'Buat & Render 1 Video'}
+            </button>
+            <button
+              onClick={handleAutoReply}
+              disabled={replying}
+              className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-60 border border-slate-700 text-slate-100 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+            >
+              {replying ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <MessageSquareText className="w-4 h-4 text-sky-400" />
+              )}
+              Balas Komentar
             </button>
           </div>
         </div>

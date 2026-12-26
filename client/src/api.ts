@@ -125,4 +125,12 @@ export const api = {
     }),
   createWindowsAutostartScripts: () =>
     jsonReq<{ saved: boolean; batPath: string; ps1Path: string }>('/api/scripts/windows-autostart'),
+  runAutoReplyComments: (dryRun = false) =>
+    jsonReq<{
+      youtube: { status: string; message: string; replies: any[] };
+      tiktok: { status: string; message: string; replies: any[] };
+    }>('/api/comments/auto-reply', {
+      method: 'POST',
+      body: JSON.stringify({ dryRun }),
+    }),
 };
