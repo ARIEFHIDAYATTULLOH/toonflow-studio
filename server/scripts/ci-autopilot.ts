@@ -3,6 +3,8 @@ import path from 'node:path';
 import type { AppSettings, NicheId, PlatformId } from '../../shared/types.js';
 import {
   DATA_DIR,
+  deleteAffiliate,
+  listAffiliates,
   markTopicUsed,
   saveAffiliate,
   saveProject,
@@ -68,18 +70,25 @@ function hydrateEnvSettings(): void {
     updateSettings(patch);
   }
 
-  // Hydrate affiliate link if provided via GitHub Secrets
-  if (env.AFFILIATE_URL) {
+  // Never leak seeded placeholder ("contoh-...") affiliate links into live CI uploads
+  for (const aff of listAffiliates()) {
+    if (aff.url.includes('contoh-')) {
+      deleteAffiliate(aff.id);
+    }
+  }
+
+  // Hydrate real affiliate link if provided via GitHub Secrets
+  if (env.AFFILIATE_URL && env.AFFILIATE_URL.trim()) {
     const validNiches: NicheId[] = ['pertanian', 'kesehatan', 'keuangan', 'fakta_unik'];
     const targetNiche = validNiches.includes(env.TARGET_NICHE as NicheId)
       ? (env.TARGET_NICHE as NicheId)
       : getTodayNiche();
     saveAffiliate({
       id: 'ci-default-affiliate',
-      name: env.AFFILIATE_NAME || 'Produk Rekomendasi Pilihan',
+      name: env.AFFILIATE_NAME?.trim() || 'Produk Rekomendasi Pilihan',
       niche: targetNiche,
-      url: env.AFFILIATE_URL,
-      ctaTemplate: env.AFFILIATE_CTA || 'Rekomendasi produk cek link di sini:',
+      url: env.AFFILIATE_URL.trim(),
+      ctaTemplate: env.AFFILIATE_CTA?.trim() || 'Rekomendasi produk cek link di sini:',
       estimatedCommissionRp: 8500,
       active: true,
     });
