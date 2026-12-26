@@ -1,0 +1,181 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type { AppSettings, NicheId, PlatformId } from '../../shared/types.js';
+import {
+  DATA_DIR,
+  markTopicUsed,
+  saveAffiliate,
+  saveProject,
+  updateSettings,
+} from '../db.js';
+import { generateProjectFromIdea } from '../services/ideaGenerator.js';
+import { renderProjectVideo } from '../services/videoRenderer.js';
+import { getTodayNiche, publishProjectToPlatforms } from '../services/scheduler.js';
+
+interface CiHistoryEntry {
+  niche: NicheId;
+  title: string;
+  slug: string;
+  usedAt: string;
+}
+
+const HISTORY_FILE = path.join(DATA_DIR, 'ci-topic-history.json');
+
+function loadCiHistory(): CiHistoryEntry[] {
+  if (!fs.existsSync(HISTORY_FILE)) return [];
+  try {
+    const raw = JSON.parse(fs.readFileSync(HISTORY_FILE, 'utf-8'));
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCiHistory(entries: CiHistoryEntry[]): void {
+  fs.mkdirSync(path.dirname(HISTORY_FILE), { recursive: true });
+  fs.writeFileSync(HISTORY_FILE, JSON.stringify(entries, null, 2) + '\n', 'utf-8');
+}
+
+function hydrateEnvSettings(): void {
+  const env = process.env;
+  const patch: Partial<AppSettings> = {};
+
+  if (env.CHANNEL_HANDLE) patch.channelHandle = env.CHANNEL_HANDLE;
+  if (env.CHANNEL_NAME) patch.channelName = env.CHANNEL_NAME;
+  if (env.TEXT_PROVIDER) patch.textProvider = env.TEXT_PROVIDER as AppSettings['textProvider'];
+  if (env.GEMINI_API_KEY) patch.geminiApiKey = env.GEMINI_API_KEY;
+  if (env.OPENAI_API_KEY) patch.openaiApiKey = env.OPENAI_API_KEY;
+  if (env.BG_PROVIDER) patch.bgProvider = env.BG_PROVIDER as AppSettings['bgProvider'];
+  if (env.TTS_PROVIDER) patch.ttsProvider = env.TTS_PROVIDER as AppSettings['ttsProvider'];
+  if (env.TTS_VOICE) patch.ttsVoice = env.TTS_VOICE;
+  if (env.TTS_RATE) patch.ttsRate = env.TTS_RATE;
+  if (env.ELEVENLABS_API_KEY) patch.elevenlabsApiKey = env.ELEVENLABS_API_KEY;
+  if (env.ELEVENLABS_VOICE_ID) patch.elevenlabsVoiceId = env.ELEVENLABS_VOICE_ID;
+
+  // Platform credentials
+  if (env.YOUTUBE_CLIENT_ID) patch.youtubeClientId = env.YOUTUBE_CLIENT_ID;
+  if (env.YOUTUBE_CLIENT_SECRET) patch.youtubeClientSecret = env.YOUTUBE_CLIENT_SECRET;
+  if (env.YOUTUBE_REFRESH_TOKEN) patch.youtubeRefreshToken = env.YOUTUBE_REFRESH_TOKEN;
+  if (env.TIKTOK_CLIENT_KEY) patch.tiktokClientKey = env.TIKTOK_CLIENT_KEY;
+  if (env.TIKTOK_CLIENT_SECRET) patch.tiktokClientSecret = env.TIKTOK_CLIENT_SECRET;
+  if (env.TIKTOK_ACCESS_TOKEN) patch.tiktokAccessToken = env.TIKTOK_ACCESS_TOKEN;
+  if (env.TIKTOK_REFRESH_TOKEN) patch.tiktokRefreshToken = env.TIKTOK_REFRESH_TOKEN;
+  if (env.TIKTOK_POST_MODE) patch.tiktokPostMode = env.TIKTOK_POST_MODE as AppSettings['tiktokPostMode'];
+  if (env.FACEBOOK_PAGE_ID) patch.facebookPageId = env.FACEBOOK_PAGE_ID;
+  if (env.FACEBOOK_PAGE_ACCESS_TOKEN) patch.facebookPageAccessToken = env.FACEBOOK_PAGE_ACCESS_TOKEN;
+
+  if (Object.keys(patch).length > 0) {
+    updateSettings(patch);
+  }
+
+  // Hydrate affiliate link if provided via GitHub Secrets
+  if (env.AFFILIATE_URL) {
+    const validNiches: NicheId[] = ['pertanian', 'kesehatan', 'keuangan', 'fakta_unik'];
+    const targetNiche = validNiches.includes(env.TARGET_NICHE as NicheId)
+      ? (env.TARGET_NICHE as NicheId)
+      : getTodayNiche();
+    saveAffiliate({
+      id: 'ci-default-affiliate',
+      name: env.AFFILIATE_NAME || 'Produk Rekomendasi Pilihan',
+      niche: targetNiche,
+      url: env.AFFILIATE_URL,
+      ctaTemplate: env.AFFILIATE_CTA || 'Rekomendasi produk cek link di sini:',
+      estimatedCommissionRp: 8500,
+      active: true,
+    });
+  }
+}
+
+function writeStepSummary(markdown: string): void {
+  const summaryPath = process.env.GITHUB_STEP_SUMMARY;
+  if (summaryPath) {
+    fs.appendFileSync(summaryPath, markdown + '\n', 'utf-8');
+  }
+}
+
+async function main() {
+  const dryRun = String(process.env.DRY_RUN || '').toLowerCase() === 'true';
+  console.log(`=== ToonFlow Studio CI Autopilot (dryRun=${dryRun}) ===`);
+
+  // 1. Hydrate settings & affiliate from env vars
+  hydrateEnvSettings();
+
+  // 2. Hydrate previously used topic history from git-tracked JSON
+  const history = loadCiHistory();
+  for (const h of history) {
+    markTopicUsed(h.niche, h.title, h.slug);
+  }
+  console.log(`[CI] Loaded ${history.length} used topic(s) from ci-topic-history.json`);
+
+  // 3. Pick target niche
+  const rawNiche = (process.env.TARGET_NICHE || 'auto').trim().toLowerCase();
+  const validNiches: NicheId[] = ['pertanian', 'kesehatan', 'keuangan', 'fakta_unik'];
+  const niche: NicheId =
+    rawNiche !== 'auto' && validNiches.includes(rawNiche as NicheId)
+      ? (rawNiche as NicheId)
+      : getTodayNiche();
+  console.log(`[CI] Target niche: ${niche}`);
+
+  // 4. Determine target platforms
+  const rawPlatforms = (process.env.TARGET_PLATFORMS || 'youtube,tiktok,facebook,export')
+    .split(',')
+    .map((p) => p.trim().toLowerCase())
+    .filter((p): p is PlatformId =>
+      ['youtube', 'tiktok', 'facebook', 'export'].includes(p)
+    );
+  const platforms: PlatformId[] = dryRun
+    ? ['export']
+    : rawPlatforms.length > 0
+    ? rawPlatforms
+    : ['export'];
+
+  // 5. Generate draft storyboard
+  const draft = await generateProjectFromIdea({ niche });
+  saveProject(draft);
+  console.log(`[CI] Draft dibuat: "${draft.title}" (${draft.scenes.length} adegan)`);
+
+  // 6. Render 1080x1920 30fps HD MP4 + thumbnail
+  const rendered = await renderProjectVideo(draft);
+  console.log(`[CI] Video dirender: ${rendered.totalDurationSec}s (${rendered.videoPath})`);
+
+  // 7. Publish or export bundle
+  const logs = await publishProjectToPlatforms(rendered, platforms);
+  for (const l of logs) {
+    console.log(`[CI] [${l.platform.toUpperCase()}] ${l.status}: ${l.message}`);
+  }
+
+  // 8. Persist used topic to git-tracked JSON
+  history.push({
+    niche: rendered.niche,
+    title: rendered.title,
+    slug: rendered.slug,
+    usedAt: new Date().toISOString(),
+  });
+  saveCiHistory(history);
+
+  // 9. Write GitHub Actions Step Summary
+  const rows = logs
+    .map(
+      (l) =>
+        `| ${l.platform.toUpperCase()} | \`${l.status}\` | ${l.remoteUrl ? `[Lihat](${l.remoteUrl}) — ` : ''}${l.message.replace(/\|/g, '/')} |`
+    )
+    .join('\n');
+
+  writeStepSummary(`
+## 🎬 ToonFlow Studio — Daily Autopilot Summary
+- **Judul:** ${rendered.title}
+- **Niche:** \`${rendered.niche}\`
+- **Durasi:** **${rendered.totalDurationSec.toFixed(1)} detik** (${rendered.totalDurationSec >= 60 ? '✅ Lolos Creator Rewards >60d' : '⚠️ <60d'})
+- **Skor Monetisasi:** **${rendered.monetizationScore?.total ?? 0}/100**
+- **Mode Dry-Run:** \`${dryRun}\`
+
+| Platform | Status | Detail |
+| --- | --- | --- |
+${rows}
+`);
+}
+
+main().catch((err) => {
+  console.error('[CI AUTOPILOT FAILED]', err);
+  process.exit(1);
+});

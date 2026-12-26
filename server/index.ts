@@ -1,0 +1,366 @@
+import path from 'node:path';
+import fs from 'node:fs';
+import express from 'express';
+import cors from 'cors';
+import type { NicheId, PlatformId, VideoProject } from '../shared/types.js';
+import {
+  EXPORTS_DIR,
+  OUTPUT_DIR,
+  ROOT_DIR,
+  deleteAffiliate,
+  deleteProject,
+  getProject,
+  getSchedule,
+  getSettings,
+  listAffiliates,
+  listProjects,
+  listPublishLogs,
+  saveAffiliate,
+  saveProject,
+  updateSchedule,
+  updateSettings,
+} from './db.js';
+import { generateProjectFromIdea, listIdeas, slugify } from './services/ideaGenerator.js';
+import { getRenderProgress, renderProjectVideo } from './services/videoRenderer.js';
+import {
+  getTodayNiche,
+  isAutopilotBusy,
+  publishProjectToPlatforms,
+  reloadScheduler,
+  runFullAutopilotNow,
+} from './services/scheduler.js';
+import { buildYoutubeAuthUrl, exchangeYoutubeCode } from './services/uploaders/youtube.js';
+import { buildTikTokAuthUrl, exchangeTikTokCode } from './services/uploaders/tiktok.js';
+import { testFacebookPageConnection } from './services/uploaders/facebook.js';
+
+const PORT = Number(process.env.PORT || 3456);
+const app = express();
+
+app.use(cors());
+app.use(express.json({ limit: '10mb' }));
+
+// Static media serving with Range request support for smooth HTML5 video scrubbing
+app.use('/media/output', express.static(OUTPUT_DIR));
+app.use('/media/exports', express.static(EXPORTS_DIR));
+
+function maskSettings(s: ReturnType<typeof getSettings>) {
+  return {
+    ...s,
+    youtubeConnected: Boolean(s.youtubeAccessToken || s.youtubeRefreshToken),
+    tiktokConnected: Boolean(s.tiktokAccessToken || s.tiktokRefreshToken),
+    facebookConnected: Boolean(s.facebookPageId && s.facebookPageAccessToken),
+  };
+}
+
+// Dashboard overview
+app.get('/api/dashboard', (_req, res) => {
+  const projects = listProjects();
+  const logs = listPublishLogs(30);
+  const schedule = getSchedule();
+  const settings = getSettings();
+  const affiliates = listAffiliates();
+
+  const readyCount = projects.filter((p) => p.status === 'ready' || p.status === 'published').length;
+  const monetizableCount = projects.filter((p) => p.totalDurationSec >= 60).length;
+  const publishedSuccess = logs.filter((l) => l.status === 'success').length;
+  const exportedCount = logs.filter((l) => l.status === 'exported').length;
+
+  res.json({
+    stats: {
+      totalProjects: projects.length,
+      readyCount,
+      monetizableCount,
+      publishedSuccess,
+      exportedCount,
+      activeAffiliates: affiliates.filter((a) => a.active).length,
+    },
+    todayNiche: getTodayNiche(),
+    autopilotBusy: isAutopilotBusy(),
+    schedule,
+    connections: {
+      youtube: Boolean(settings.youtubeAccessToken || settings.youtubeRefreshToken),
+      youtubeChannelTitle: settings.youtubeChannelTitle,
+      tiktok: Boolean(settings.tiktokAccessToken || settings.tiktokRefreshToken),
+      tiktokUsername: settings.tiktokUsername,
+      tiktokPostMode: settings.tiktokPostMode,
+      facebook: Boolean(settings.facebookPageId && settings.facebookPageAccessToken),
+      facebookPageName: settings.facebookPageName,
+    },
+    recentProjects: projects.slice(0, 8),
+    recentLogs: logs.slice(0, 12),
+  });
+});
+
+// Ideas
+app.get('/api/ideas', (req, res) => {
+  const niche = req.query.niche as NicheId | undefined;
+  res.json({ ideas: listIdeas(niche || undefined) });
+});
+
+// Projects CRUD
+app.get('/api/projects', (_req, res) => {
+  res.json({ projects: listProjects() });
+});
+
+app.get('/api/projects/:id', (req, res) => {
+  const p = getProject(req.params.id);
+  if (!p) return res.status(404).json({ error: 'Project tidak ditemukan' });
+  res.json({ project: p });
+});
+
+app.post('/api/projects', async (req, res) => {
+  try {
+    const { niche = 'pertanian', topicKey, customTopic, forceProvider } = req.body || {};
+    const project = await generateProjectFromIdea({
+      niche: niche as NicheId,
+      topicKey,
+      customTopic,
+      forceProvider,
+    });
+    saveProject(project);
+    res.status(201).json({ project });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+app.put('/api/projects/:id', (req, res) => {
+  const existing = getProject(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Project tidak ditemukan' });
+  const incoming = req.body as Partial<VideoProject>;
+  const merged: VideoProject = {
+    ...existing,
+    ...incoming,
+    id: existing.id,
+    slug: incoming.title ? slugify(incoming.title) : existing.slug,
+  };
+  if (Array.isArray(merged.scenes)) {
+    merged.totalDurationSec = Math.round(
+      merged.scenes.reduce((acc, s) => acc + (Number(s.durationSec) || 5), 0) * 10
+    ) / 10;
+  }
+  saveProject(merged);
+  res.json({ project: merged });
+});
+
+app.delete('/api/projects/:id', (req, res) => {
+  const ok = deleteProject(req.params.id);
+  res.json({ deleted: ok });
+});
+
+// Render video
+app.post('/api/projects/:id/render', async (req, res) => {
+  const project = getProject(req.params.id);
+  if (!project) return res.status(404).json({ error: 'Project tidak ditemukan' });
+  if (project.status === 'rendering') {
+    return res.status(409).json({ error: 'Video sedang dirender' });
+  }
+
+  // Run async in background so UI can poll live progress
+  renderProjectVideo(project).catch((err) => {
+    console.error('[Render Error]', err);
+  });
+
+  res.json({ started: true, projectId: project.id });
+});
+
+app.get('/api/projects/:id/progress', (req, res) => {
+  res.json({ progress: getRenderProgress(req.params.id) });
+});
+
+// Publish / Export
+app.post('/api/projects/:id/publish', async (req, res) => {
+  const project = getProject(req.params.id);
+  if (!project) return res.status(404).json({ error: 'Project tidak ditemukan' });
+  if (!project.videoPath) {
+    return res.status(400).json({ error: 'Video belum dirender. Klik Render HD MP4 terlebih dahulu.' });
+  }
+  const platforms: PlatformId[] = Array.isArray(req.body?.platforms)
+    ? req.body.platforms
+    : ['export'];
+  try {
+    const logs = await publishProjectToPlatforms(project, platforms);
+    res.json({ logs, project: getProject(project.id) });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// Autopilot one-click trigger
+app.post('/api/autopilot/run-now', async (req, res) => {
+  if (isAutopilotBusy()) {
+    return res.status(409).json({ error: 'Autopilot sedang memproduksi video lain.' });
+  }
+  const niche = req.body?.niche as NicheId | undefined;
+  const publishImmediately = req.body?.publishImmediately !== false;
+  res.json({ started: true, message: 'Autopilot dimulai di latar belakang!' });
+  runFullAutopilotNow({ niche, publishImmediately }).catch((err) => {
+    console.error('[Autopilot Error]', err);
+  });
+});
+
+// Schedule
+app.get('/api/schedule', (_req, res) => {
+  res.json({ schedule: getSchedule(), todayNiche: getTodayNiche() });
+});
+
+app.put('/api/schedule', (req, res) => {
+  const schedule = updateSchedule(req.body || {});
+  reloadScheduler();
+  res.json({ schedule });
+});
+
+app.get('/api/publish-logs', (_req, res) => {
+  res.json({ logs: listPublishLogs(100) });
+});
+
+// Affiliates
+app.get('/api/affiliates', (_req, res) => {
+  res.json({ affiliates: listAffiliates() });
+});
+
+app.post('/api/affiliates', (req, res) => {
+  const body = req.body || {};
+  if (!body.name || !body.url) {
+    return res.status(400).json({ error: 'Nama dan URL affiliate wajib diisi.' });
+  }
+  const affiliate = saveAffiliate({
+    name: String(body.name),
+    niche: (body.niche || 'pertanian') as NicheId,
+    url: String(body.url),
+    ctaTemplate: String(body.ctaTemplate || 'Cek produk rekomendasi di sini:'),
+    estimatedCommissionRp: Number(body.estimatedCommissionRp) || 5000,
+    active: body.active !== false,
+  });
+  res.status(201).json({ affiliate });
+});
+
+app.put('/api/affiliates/:id', (req, res) => {
+  const body = req.body || {};
+  const affiliate = saveAffiliate({
+    id: req.params.id,
+    name: String(body.name),
+    niche: (body.niche || 'pertanian') as NicheId,
+    url: String(body.url),
+    ctaTemplate: String(body.ctaTemplate || 'Cek produk rekomendasi di sini:'),
+    estimatedCommissionRp: Number(body.estimatedCommissionRp) || 5000,
+    active: body.active !== false,
+  });
+  res.json({ affiliate });
+});
+
+app.delete('/api/affiliates/:id', (req, res) => {
+  res.json({ deleted: deleteAffiliate(req.params.id) });
+});
+
+// Settings
+app.get('/api/settings', (_req, res) => {
+  res.json({ settings: maskSettings(getSettings()) });
+});
+
+app.put('/api/settings', (req, res) => {
+  const body = { ...(req.body || {}) };
+  delete body.youtubeConnected;
+  delete body.tiktokConnected;
+  delete body.facebookConnected;
+  const saved = updateSettings(body);
+  res.json({ settings: maskSettings(saved) });
+});
+
+// OAuth2 endpoints
+app.get('/api/auth/youtube/url', (_req, res) => {
+  const s = getSettings();
+  if (!s.youtubeClientId || !s.youtubeClientSecret) {
+    return res.status(400).json({ error: 'Isi YouTube Client ID & Client Secret terlebih dahulu.' });
+  }
+  res.json({ url: buildYoutubeAuthUrl(s) });
+});
+
+app.get('/api/auth/youtube/callback', async (req, res) => {
+  try {
+    const code = String(req.query.code || '');
+    const result = await exchangeYoutubeCode(code);
+    res.send(`<html><body style="font-family:sans-serif;background:#0f172a;color:#fff;padding:40px;text-align:center;">
+      <h2>✅ YouTube Berhasil Terhubung!</h2>
+      <p>Channel: <strong>${result.channelTitle}</strong></p>
+      <p>Silakan tutup tab ini dan kembali ke ToonFlow Studio.</p>
+    </body></html>`);
+  } catch (err) {
+    res.status(500).send(`<html><body style="font-family:sans-serif;background:#0f172a;color:#f87171;padding:40px;">
+      <h2>Gagal Menghubungkan YouTube</h2><pre>${(err as Error).message}</pre>
+    </body></html>`);
+  }
+});
+
+app.get('/api/auth/tiktok/url', (_req, res) => {
+  const s = getSettings();
+  if (!s.tiktokClientKey || !s.tiktokClientSecret) {
+    return res.status(400).json({ error: 'Isi TikTok Client Key & Client Secret terlebih dahulu.' });
+  }
+  res.json({ url: buildTikTokAuthUrl(s) });
+});
+
+app.get('/api/auth/tiktok/callback', async (req, res) => {
+  try {
+    const code = String(req.query.code || '');
+    const result = await exchangeTikTokCode(code);
+    res.send(`<html><body style="font-family:sans-serif;background:#0f172a;color:#fff;padding:40px;text-align:center;">
+      <h2>✅ TikTok Berhasil Terhubung!</h2>
+      <p>Akun: <strong>${result.username}</strong></p>
+      <p>Silakan tutup tab ini dan kembali ke ToonFlow Studio.</p>
+    </body></html>`);
+  } catch (err) {
+    res.status(500).send(`<html><body style="font-family:sans-serif;background:#0f172a;color:#f87171;padding:40px;">
+      <h2>Gagal Menghubungkan TikTok</h2><pre>${(err as Error).message}</pre>
+    </body></html>`);
+  }
+});
+
+app.post('/api/auth/facebook/test', async (req, res) => {
+  try {
+    const { pageId, pageAccessToken } = req.body || {};
+    if (!pageId || !pageAccessToken) {
+      return res.status(400).json({ error: 'Page ID dan Page Access Token wajib diisi.' });
+    }
+    const info = await testFacebookPageConnection(String(pageId), String(pageAccessToken));
+    res.json({ connected: true, ...info });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// Download Windows Startup script helper
+app.get('/api/scripts/windows-autostart', (_req, res) => {
+  const projectDir = ROOT_DIR;
+  const batContent = `@echo off\r\ntitle ToonFlow Studio Autopilot\r\ncd /d "${projectDir}"\r\nnpm start\r\npause\r\n`;
+  const ps1Content = `$action = New-ScheduledTaskAction -Execute "cmd.exe" -Argument '/c "${path.join(projectDir, 'scripts', 'start-toonflow-autopilot.bat')}"'
+$trigger = New-ScheduledTaskTrigger -AtLogOn
+Register-ScheduledTask -TaskName "ToonFlowStudioAutopilot" -Action $action -Trigger $trigger -Description "Jalankan ToonFlow Studio & Auto-Upload Harian saat Windows menyala" -Force
+Write-Host "Task ToonFlowStudioAutopilot berhasil didaftarkan!" -ForegroundColor Green
+`;
+  const scriptsDir = path.join(projectDir, 'scripts');
+  fs.mkdirSync(scriptsDir, { recursive: true });
+  fs.writeFileSync(path.join(scriptsDir, 'start-toonflow-autopilot.bat'), batContent, 'utf-8');
+  fs.writeFileSync(path.join(scriptsDir, 'register-windows-task.ps1'), ps1Content, 'utf-8');
+  res.json({
+    saved: true,
+    batPath: path.join(scriptsDir, 'start-toonflow-autopilot.bat'),
+    ps1Path: path.join(scriptsDir, 'register-windows-task.ps1'),
+  });
+});
+
+// Serve built React app in production
+const distClientDir = path.join(ROOT_DIR, 'dist', 'client');
+if (fs.existsSync(distClientDir)) {
+  app.use(express.static(distClientDir));
+  app.get('/{*splat}', (_req, res) => {
+    res.sendFile(path.join(distClientDir, 'index.html'));
+  });
+}
+
+reloadScheduler();
+
+app.listen(PORT, () => {
+  console.log(`\n🚀 ToonFlow Studio berjalan di http://localhost:${PORT}`);
+  console.log(`   API Health: http://localhost:${PORT}/api/dashboard\n`);
+});

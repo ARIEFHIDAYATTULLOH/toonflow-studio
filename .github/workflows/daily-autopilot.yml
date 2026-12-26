@@ -1,0 +1,107 @@
+name: ToonFlow Daily Autopilot
+
+on:
+  schedule:
+    # 10:00 UTC = 17:00 WIB (ubah jam UTC sesuai kebutuhan: WIB - 7)
+    - cron: '0 10 * * *'
+  workflow_dispatch:
+    inputs:
+      niche:
+        description: 'Pilih niche video (auto = rotasi mingguan WIB)'
+        required: false
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - pertanian
+          - kesehatan
+          - keuangan
+          - fakta_unik
+      dry_run:
+        description: 'Dry run (hanya render & simpan artifact tanpa upload ke sosmed)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  produce-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg and Linux Bold Fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-liberation
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Run ToonFlow Daily Autopilot
+        env:
+          TARGET_NICHE: ${{ github.event.inputs.niche || 'auto' }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+          TARGET_PLATFORMS: ${{ vars.TARGET_PLATFORMS || 'youtube,tiktok,facebook,export' }}
+          CHANNEL_HANDLE: ${{ secrets.CHANNEL_HANDLE }}
+          CHANNEL_NAME: ${{ secrets.CHANNEL_NAME }}
+          TEXT_PROVIDER: ${{ secrets.TEXT_PROVIDER }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          BG_PROVIDER: ${{ secrets.BG_PROVIDER }}
+          TTS_PROVIDER: ${{ secrets.TTS_PROVIDER }}
+          TTS_VOICE: ${{ secrets.TTS_VOICE }}
+          TTS_RATE: ${{ secrets.TTS_RATE }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+          AFFILIATE_NAME: ${{ secrets.AFFILIATE_NAME }}
+          AFFILIATE_URL: ${{ secrets.AFFILIATE_URL }}
+          AFFILIATE_CTA: ${{ secrets.AFFILIATE_CTA }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TIKTOK_ACCESS_TOKEN: ${{ secrets.TIKTOK_ACCESS_TOKEN }}
+          TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+          TIKTOK_POST_MODE: ${{ secrets.TIKTOK_POST_MODE }}
+          FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
+          FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
+        run: npm run ci:autopilot
+
+      - name: Upload video & captions as Artifact (14 days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: toonflow-export-${{ github.run_number }}
+          path: exports/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Commit updated topic history
+        run: |
+          if [ -n "$(git status --porcelain data/ci-topic-history.json)" ]; then
+            git config user.name "ToonFlow Autopilot Bot"
+            git config user.email "actions@github.com"
+            git add data/ci-topic-history.json
+            git commit -m "chore: update ci topic history [skip ci]"
+            git push
+          else
+            echo "No topic history changes to commit."
+          fi
