@@ -215,6 +215,8 @@ export async function renderProjectVideo(project: VideoProject): Promise<VideoPr
         localTimeSec: localTime,
         totalSceneDur: scene.durationSec,
         globalTimeSec: globalTime,
+        totalScenes: project.scenes.length,
+        totalDurationSec,
         activeSubtitle: activeSub,
         hookBannerText: project.hookText,
         watermarkHandle: settings.channelHandle,

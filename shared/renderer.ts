@@ -16,6 +16,8 @@ export interface RenderContext {
   localTimeSec: number;
   totalSceneDur: number;
   globalTimeSec: number;
+  totalScenes?: number;
+  totalDurationSec?: number;
   activeSubtitle?: SubtitleChunk | null;
   hookBannerText?: string;
   watermarkHandle?: string;
@@ -1382,6 +1384,127 @@ function drawSubtitle(ctx: any, sub: SubtitleChunk, globalTime: number): void {
   ctx.restore();
 }
 
+function drawReactionBubble(
+  ctx: any,
+  expr: SceneCharacter['expression'],
+  x: number,
+  y: number,
+  t: number
+): void {
+  if (expr === 'normal') return;
+  const bob = Math.sin(t * 6.5) * 8;
+  ctx.save();
+  ctx.translate(x, y + bob);
+
+  if (expr === 'kaget') {
+    ctx.fillStyle = '#FEF08A';
+    ctx.strokeStyle = '#111827';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(0, 0, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#DC2626';
+    ctx.font = `900 36px ${FONT_BLACK}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('!?', 0, 2);
+  } else if (expr === 'bingung' || expr === 'curiga') {
+    ctx.fillStyle = '#FFFFFF';
+    ctx.strokeStyle = '#111827';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(0, 0, 32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#0284C7';
+    ctx.font = `900 38px ${FONT_BLACK}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('?', 0, 2);
+  } else if (expr === 'marah') {
+    ctx.strokeStyle = '#DC2626';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(-10, -10, 12, 0, Math.PI * 0.65);
+    ctx.moveTo(22, -10);
+    ctx.arc(10, -10, 12, Math.PI * 0.35, Math.PI);
+    ctx.moveTo(-10, 22);
+    ctx.arc(-10, 10, 12, Math.PI * 1.35, Math.PI * 2);
+    ctx.moveTo(22, 10);
+    ctx.arc(10, 10, 12, Math.PI, Math.PI * 1.65);
+    ctx.stroke();
+  } else if (expr === 'bangga' || expr === 'senang') {
+    // Twinkling golden sparkle
+    const s = 0.85 + Math.sin(t * 8) * 0.18;
+    ctx.scale(s, s);
+    ctx.fillStyle = '#FACC15';
+    ctx.strokeStyle = '#111827';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const r = i % 2 === 0 ? 24 : 9;
+      const a = (i * Math.PI) / 4;
+      const px = Math.cos(a) * r;
+      const py = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawProgressBar(ctx: any, globalTime: number, totalDuration: number): void {
+  if (!totalDuration || totalDuration <= 0) return;
+  const pct = clamp(globalTime / totalDuration, 0, 1);
+  ctx.save();
+  ctx.fillStyle = 'rgba(15,23,42,0.45)';
+  drawRoundedRect(ctx, 28, 22, LOGICAL_W - 56, 16, 8);
+  ctx.fill();
+  const fillW = Math.max(16, (LOGICAL_W - 56) * pct);
+  const g = ctx.createLinearGradient(28, 0, LOGICAL_W - 28, 0);
+  g.addColorStop(0, '#10B981');
+  g.addColorStop(0.55, '#34D399');
+  g.addColorStop(1, '#FACC15');
+  ctx.fillStyle = g;
+  drawRoundedRect(ctx, 28, 22, fillW, 16, 8);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawEndingCtaOverlay(ctx: any, localTime: number): void {
+  const enter = easeOutBack(clamp(localTime / 0.45, 0, 1));
+  const pulse = 1 + Math.sin(localTime * 7) * 0.04;
+  ctx.save();
+  ctx.translate(540, 290);
+  ctx.scale(enter * pulse, enter * pulse);
+
+  ctx.fillStyle = 'rgba(15,23,42,0.92)';
+  ctx.strokeStyle = '#10B981';
+  ctx.lineWidth = 9;
+  drawRoundedRect(ctx, -430, -96, 860, 192, 36);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `900 44px ${FONT_BLACK}`;
+  ctx.fillStyle = '#FEF08A';
+  ctx.fillText('SUKA CERITA INI?', 0, -34);
+
+  ctx.fillStyle = '#EF4444';
+  drawRoundedRect(ctx, -395, 10, 790, 66, 33);
+  ctx.fill();
+  ctx.font = `900 28px ${FONT_BLACK}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText('LIKE • KOMEN • SUBSCRIBE & FOLLOW!', 0, 44);
+  ctx.restore();
+}
+
 function drawSafeZonesOverlay(ctx: any): void {
   ctx.save();
   ctx.strokeStyle = 'rgba(244,63,94,0.75)';
@@ -1411,6 +1534,8 @@ export function renderFrame(params: RenderContext): void {
     localTimeSec,
     totalSceneDur,
     globalTimeSec,
+    totalScenes,
+    totalDurationSec,
     activeSubtitle,
     hookBannerText,
     watermarkHandle,
@@ -1450,8 +1575,9 @@ export function renderFrame(params: RenderContext): void {
   // 1. Background
   drawBackground(ctx, scene.background, globalTimeSec, scene.timeOfDay, aiBgImage);
 
-  // 2. Characters
+  // 2. Characters (with snappy entrance pop on scene transitions + reaction bubbles)
   const groundY = scene.background === 'pos_ronda' ? 1315 : scene.background === 'kolam_bioflok' ? 1380 : 1365;
+  const entrance = isThumbnail ? 1 : easeOutBack(clamp(localTimeSec / 0.35, 0, 1));
   scene.characters.forEach((ch, idx) => {
     let cx = 540;
     let cScale = 1.18;
@@ -1462,7 +1588,15 @@ export function renderFrame(params: RenderContext): void {
       cx = scene.characters.length === 1 ? 610 : 795;
       cScale = 1.12;
     }
-    drawCharacter(ctx, ch, cx, groundY, cScale, globalTimeSec, voiceEnergy, idx);
+    const slideOffset =
+      isThumbnail || scene.index === 0
+        ? 0
+        : (1 - clamp(localTimeSec / 0.35, 0, 1)) * (ch.side === 'left' ? -60 : ch.side === 'right' ? 60 : 40);
+    drawCharacter(ctx, ch, cx + slideOffset, groundY, cScale * (0.9 + 0.1 * entrance), globalTimeSec, voiceEnergy, idx);
+    if (!isThumbnail && ch.expression !== 'normal' && localTimeSec > 0.2) {
+      const bubbleX = cx + slideOffset + (ch.side === 'right' ? -105 : 105);
+      drawReactionBubble(ctx, ch.expression, bubbleX, groundY - 505, globalTimeSec + idx);
+    }
   });
 
   // 3. Animated Storytelling Prop
@@ -1486,14 +1620,25 @@ export function renderFrame(params: RenderContext): void {
     ctx.restore();
   }
 
-  // 5. Scene Highlight Pill
-  if (scene.highlightText && (!isThumbnail) && (globalTimeSec > 3.6 || scene.index > 0)) {
+  // 5. Scene Highlight Pill (hidden on final scene where CTA card sits)
+  const isFinalScene = Boolean(totalScenes && scene.index === totalScenes - 1);
+  if (scene.highlightText && !isThumbnail && !isFinalScene && (globalTimeSec > 3.6 || scene.index > 0)) {
     drawHighlightPill(ctx, scene.highlightText, localTimeSec);
   }
 
   // 6. Hook Banner (first 3.8s or thumbnail)
   if (hookBannerText && (scene.index === 0 || isThumbnail)) {
     drawHookBanner(ctx, hookBannerText, globalTimeSec, isThumbnail);
+  }
+
+  // 6b. Animated Subscribe/Follow + Like/Comment CTA overlay in final scene
+  if (!isThumbnail && totalScenes && scene.index === totalScenes - 1) {
+    drawEndingCtaOverlay(ctx, localTimeSec);
+  }
+
+  // 6c. Top retention progress bar
+  if (!isThumbnail && totalDurationSec) {
+    drawProgressBar(ctx, globalTimeSec, totalDurationSec);
   }
 
   // 7. Short-chunk CapCut-style Subtitles

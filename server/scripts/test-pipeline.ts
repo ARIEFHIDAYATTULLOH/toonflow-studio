@@ -75,6 +75,7 @@ async function main() {
   await extractFrame(videoAbs, Math.min(1.5, dur * 0.05), path.join(auditDir, 'frame_hook.png'));
   await extractFrame(videoAbs, Math.min(16, dur * 0.25), path.join(auditDir, 'frame_mid.png'));
   await extractFrame(videoAbs, Math.min(40, dur * 0.65), path.join(auditDir, 'frame_tip.png'));
+  await extractFrame(videoAbs, Math.max(1, dur - 3.0), path.join(auditDir, 'frame_cta.png'));
   fs.copyFileSync(thumbAbs, path.join(auditDir, 'thumbnail.png'));
 
   console.log(`Audit frames tersimpan di: ${auditDir}`);

@@ -128,6 +128,8 @@ export function CanvasPreview({
       localTimeSec: localTime,
       totalSceneDur: scene.durationSec || 5,
       globalTimeSec: currentTime,
+      totalScenes: project.scenes.length,
+      totalDurationSec: totalDur,
       activeSubtitle: activeSub,
       hookBannerText: project.hookText,
       watermarkHandle,

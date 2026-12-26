@@ -132,18 +132,63 @@ async function synthesizeEdgeTts(
   rate: string
 ): Promise<void> {
   let lastErr: Error | null = null;
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  for (let attempt = 1; attempt <= 4; attempt++) {
     try {
       await synthesizeEdgeTtsOnce(text, outMp3Path, voice, rate);
       return;
     } catch (err) {
       lastErr = err as Error;
-      if (attempt < 3) {
+      if (attempt < 4) {
         await new Promise((r) => setTimeout(r, 900 * attempt));
       }
     }
   }
-  throw lastErr || new Error('Edge TTS gagal setelah 3 percobaan');
+  throw lastErr || new Error('Edge TTS gagal setelah 4 percobaan');
+}
+
+function splitForGoogleTts(text: string, maxLen = 175): string[] {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return [clean];
+  const chunks: string[] = [];
+  let current = '';
+  for (const word of clean.split(' ')) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (candidate.length > maxLen && current) {
+      chunks.push(current);
+      current = word;
+    } else {
+      current = candidate;
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+/**
+ * Free Indonesian Google Translate TTS fallback so videos NEVER have silent scenes
+ * even when Microsoft Edge TTS temporarily drops a WebSocket connection.
+ */
+async function synthesizeGoogleTtsFallback(text: string, outMp3Path: string): Promise<void> {
+  const chunks = splitForGoogleTts(text, 175);
+  const buffers: Buffer[] = [];
+  for (const chunk of chunks) {
+    const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=id&client=tw-ob&q=${encodeURIComponent(chunk)}`;
+    const res = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0 Safari/537.36',
+      },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) {
+      throw new Error(`Google TTS HTTP ${res.status}`);
+    }
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length < 400) {
+      throw new Error('Google TTS produced empty chunk');
+    }
+    buffers.push(buf);
+  }
+  fs.writeFileSync(outMp3Path, Buffer.concat(buffers));
 }
 
 async function synthesizeOpenAiTts(text: string, outMp3Path: string, apiKey: string): Promise<void> {
@@ -246,21 +291,32 @@ export async function synthesizeSceneAudio(
       audioPath = wavPath;
       providerUsed = 'windows';
     } else {
+      if (sceneIndex > 0) {
+        await new Promise((r) => setTimeout(r, 450));
+      }
       await synthesizeEdgeTts(text, mp3Path, settings.ttsVoice, settings.ttsRate);
       providerUsed = 'edge';
     }
   } catch (err) {
     console.warn(`[ttsService] Primary (${settings.ttsProvider}) failed on scene ${sceneIndex}: ${(err as Error).message}`);
     try {
-      await synthesizeWindowsSapi(text, wavPath);
-      audioPath = wavPath;
-      providerUsed = 'windows_fallback';
-    } catch (err2) {
-      console.warn(`[ttsService] Windows SAPI fallback failed: ${(err2 as Error).message}`);
-      const estDur = Math.max(4.5, text.split(/\s+/).length / 2.45);
-      await generateSilentWav(wavPath, estDur);
-      audioPath = wavPath;
-      providerUsed = 'silent_fallback';
+      await synthesizeGoogleTtsFallback(text, mp3Path);
+      audioPath = mp3Path;
+      providerUsed = 'google_id_fallback';
+      console.log(`[ttsService] Scene ${sceneIndex} recovered via Google TTS Indonesian fallback.`);
+    } catch (errG) {
+      console.warn(`[ttsService] Google TTS fallback failed on scene ${sceneIndex}: ${(errG as Error).message}`);
+      try {
+        await synthesizeWindowsSapi(text, wavPath);
+        audioPath = wavPath;
+        providerUsed = 'windows_fallback';
+      } catch (err2) {
+        console.warn(`[ttsService] Windows SAPI fallback failed: ${(err2 as Error).message}`);
+        const estDur = Math.max(4.5, text.split(/\s+/).length / 2.45);
+        await generateSilentWav(wavPath, estDur);
+        audioPath = wavPath;
+        providerUsed = 'silent_fallback';
+      }
     }
   }
 
