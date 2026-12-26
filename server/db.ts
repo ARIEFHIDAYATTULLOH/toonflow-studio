@@ -210,6 +210,25 @@ function seedDefaults(): void {
 
 seedDefaults();
 
+const TRIM_SETTING_KEYS: ReadonlySet<string> = new Set([
+  'tiktokClientKey',
+  'tiktokClientSecret',
+  'tiktokAccessToken',
+  'tiktokRefreshToken',
+  'tiktokRedirectUri',
+  'youtubeClientId',
+  'youtubeClientSecret',
+  'youtubeAccessToken',
+  'youtubeRefreshToken',
+  'youtubeRedirectUri',
+  'facebookPageId',
+  'facebookPageAccessToken',
+  'geminiApiKey',
+  'openaiApiKey',
+  'elevenlabsApiKey',
+  'elevenlabsVoiceId',
+]);
+
 // Settings
 export function getSettings(): AppSettings {
   const rows = db.prepare('SELECT key, value FROM settings').all() as { key: string; value: string }[];
@@ -220,18 +239,23 @@ export function getSettings(): AppSettings {
     } catch {
       merged[r.key] = r.value;
     }
+    if (TRIM_SETTING_KEYS.has(r.key) && typeof merged[r.key] === 'string') {
+      merged[r.key] = merged[r.key].trim();
+    }
   }
   return merged as AppSettings;
 }
 
 export function updateSettings(partial: Partial<AppSettings>): AppSettings {
   const current = getSettings();
-  const next = { ...current, ...partial };
+  const next: Record<string, any> = { ...current, ...partial };
   const stmt = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
-  for (const [k, v] of Object.entries(next)) {
+  for (const [k, rawVal] of Object.entries(next)) {
+    const v = TRIM_SETTING_KEYS.has(k) && typeof rawVal === 'string' ? rawVal.trim() : rawVal;
+    next[k] = v;
     stmt.run(k, JSON.stringify(v));
   }
-  return next;
+  return next as AppSettings;
 }
 
 // Schedule
