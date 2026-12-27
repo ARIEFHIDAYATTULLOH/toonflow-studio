@@ -15,21 +15,22 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    name: Build and database checks (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
-      - name: Install FFmpeg and canvas prerequisites
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
       - name: Build and type-check
         run: npm run build
-      - name: Verify SQLite backup integrity
+      - name: Verify SQLite backup, restore, and secret encryption
         run: npm run test:db
