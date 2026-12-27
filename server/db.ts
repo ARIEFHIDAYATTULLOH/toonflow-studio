@@ -60,7 +60,7 @@ export function backupDatabase(): { filePath: string; fileName: string } {
 
   const cutoff = Date.now() - BACKUP_RETENTION_DAYS * 24 * 60 * 60 * 1000;
   for (const name of fs.readdirSync(BACKUP_DIR)) {
-    if (!/^toonflow-.*\\.db$/.test(name)) continue;
+    if (!/^toonflow-.*\.db$/.test(name)) continue;
     const candidate = path.join(BACKUP_DIR, name);
     try {
       if (fs.statSync(candidate).mtimeMs < cutoff) fs.rmSync(candidate, { force: true });
