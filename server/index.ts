@@ -68,18 +68,6 @@ const allowedOrigins = new Set([
   `http://127.0.0.1:${PORT}`,
 ]);
 
-app.use(cors({
-  origin(origin, callback) {
-    if (!origin || allowedOrigins.has(origin)) return callback(null, true);
-    return callback(null, false);
-  },
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type'],
-  credentials: false,
-  maxAge: 600,
-}));
-app.use(express.json({ limit: '2mb' }));
-
 const allowedHosts = new Set([
   ...Array.from(allowedOrigins).flatMap((origin) => {
     try { return [new URL(origin).host.toLowerCase()]; } catch { return []; }
@@ -106,6 +94,18 @@ app.use((req, res, next) => {
   }
   next();
 });
+
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.has(origin)) return callback(null, true);
+    return callback(null, false);
+  },
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type'],
+  credentials: false,
+  maxAge: 600,
+}));
+app.use(express.json({ limit: '2mb' }));
 
 // Static media serving with Range request support for smooth HTML5 video scrubbing
 app.use('/media/output', express.static(OUTPUT_DIR));
