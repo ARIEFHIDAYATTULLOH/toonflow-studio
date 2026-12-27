@@ -32,7 +32,7 @@ The server intentionally binds to loopback only. Do not set `HOST=0.0.0.0` and d
 - Create a video project from a local topic or configured AI provider.
 - Render the video and thumbnail.
 - Export a publishing bundle.
-- Connect YouTube and TikTok accounts through OAuth. Facebook integration is not included.
+- Connect YouTube and TikTok accounts through OAuth.
 - Configure scheduled production and publishing in the Schedule view.
 - Inspect projects, publication logs, analytics, and affiliate links from the app.
 
