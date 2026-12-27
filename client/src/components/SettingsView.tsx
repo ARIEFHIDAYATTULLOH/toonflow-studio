@@ -1,17 +1,34 @@
 import { useEffect, useState } from 'react';
-import { Copy, ExternalLink, KeyRound, Save, Sparkles } from 'lucide-react';
-import { api, type SettingsResponse } from '../api';
+import { Copy, Database, ExternalLink, KeyRound, Save, Sparkles } from 'lucide-react';
+import { api, type DatabaseBackupInfo, type SettingsResponse } from '../api';
 
 export function SettingsView({ onSaved }: { onSaved: () => void }) {
   const [s, setS] = useState<SettingsResponse | null>(null);
   const [msg, setMsg] = useState('');
   const [saving, setSaving] = useState(false);
+  const [backups, setBackups] = useState<DatabaseBackupInfo[]>([]);
+  const [backupBusy, setBackupBusy] = useState(false);
 
   useEffect(() => {
     api.getSettings().then((r) => setS(r.settings));
+    api.getBackups().then((r) => setBackups(r.backups)).catch(() => setBackups([]));
   }, []);
 
   if (!s) return <div className="text-sm text-slate-400">Memuat pengaturan...</div>;
+
+  const handleCreateBackup = async () => {
+    setBackupBusy(true);
+    setMsg('');
+    try {
+      const result = await api.createBackup();
+      setBackups((current) => [result.backup, ...current.filter((item) => item.fileName !== result.backup.fileName)]);
+      setMsg(`✅ Backup database berhasil dibuat: ${result.backup.fileName}`);
+    } catch (err) {
+      setMsg(`Backup gagal: ${(err as Error).message}`);
+    } finally {
+      setBackupBusy(false);
+    }
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -309,6 +326,48 @@ export function SettingsView({ onSaved }: { onSaved: () => void }) {
           </div>
         </div>
       </div>
+
+      {/* Database backup management */}
+      <section className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-white flex items-center gap-2">
+              <Database className="w-4 h-4 text-emerald-400" /> Backup Database
+            </h2>
+            <p className="text-xs text-slate-400 mt-1">
+              Backup otomatis setiap hari pukul 02.15 WIB, terlepas dari status autopilot. Retensi backup otomatis 30 hari.
+            </p>
+          </div>
+          <button
+            onClick={handleCreateBackup}
+            disabled={backupBusy}
+            className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 text-xs font-bold cursor-pointer"
+          >
+            {backupBusy ? 'Membuat backup...' : 'Backup Sekarang'}
+          </button>
+        </div>
+        <div className="rounded-xl border border-slate-800 overflow-hidden">
+          <div className="px-3 py-2 bg-slate-950 text-[11px] font-semibold text-slate-400">Backup tersimpan di data/backups/</div>
+          {backups.length === 0 ? (
+            <p className="px-3 py-4 text-xs text-slate-500">Belum ada backup. Backup pertama akan dibuat otomatis pukul 02.15 WIB atau tekan tombol di atas.</p>
+          ) : (
+            <div className="divide-y divide-slate-800">
+              {backups.slice(0, 5).map((backup) => (
+                <div key={backup.fileName} className="px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <p className="text-slate-200 truncate">{backup.fileName}</p>
+                    <p className="text-[10px] text-slate-500">{new Date(backup.createdAt).toLocaleString('id-ID')}</p>
+                  </div>
+                  <span className="text-slate-400 shrink-0">{(backup.sizeBytes / 1024 / 1024).toFixed(2)} MB</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        <p className="text-[11px] text-amber-300/80">
+          Backup berisi pengaturan dan kredensial platform. Jangan unggah ke repositori publik. Untuk restore, hentikan ToonFlow lalu ikuti docs/BACKUP-RESTORE.md.
+        </p>
+      </section>
     </div>
   );
 }
