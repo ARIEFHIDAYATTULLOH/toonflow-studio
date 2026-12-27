@@ -1,6 +1,6 @@
 # 🚀 Panduan Autopilot 24 Jam Gratis di GitHub Actions (Tanpa PC Menyala)
 
-Dengan **GitHub Actions**, komputer Anda bisa **mati total 24 jam**. Server Linux gratis milik GitHub akan menyala otomatis setiap hari, membuat video kartun `1080×1920` 30fps (>60 detik), menyimpannya ke *Artifacts*, dan langsung mengunggah ke **YouTube Shorts**, **TikTok**, serta **Facebook Reels**.
+Dengan **GitHub Actions**, komputer Anda bisa **mati total 24 jam**. Server Linux gratis milik GitHub akan menyala otomatis setiap hari, membuat video kartun `1080×1920` 30fps (>60 detik), menyimpannya ke *Artifacts*, dan langsung mengunggah ke **YouTube Shorts**, **TikTok** dan **TikTok**.
 
 - **Kuota Gratis (Repo Private):** 2.000 menit/bulan.
 - **Pemakaian:** ~2–3 menit/video × 30 hari = **~75 menit/bulan (100% GRATIS)**.
