@@ -3,15 +3,20 @@ import fs from 'node:fs';
 import type { AppSettings, VideoProject } from '../../../shared/types.js';
 import { getSettings, listAffiliates, updateSettings } from '../../db.js';
 
-let pendingCodeVerifier = '';
+const pendingCodeVerifiers = new Map<string, { verifier: string; expiresAt: number }>();
+const OAUTH_TTL_MS = 10 * 60 * 1000;
+function prunePending(): void {
+  const now = Date.now();
+  for (const [state, item] of pendingCodeVerifiers) if (item.expiresAt <= now) pendingCodeVerifiers.delete(state);
+}
 
 export function buildTikTokAuthUrl(settings: AppSettings): string {
   // TikTok Login Kit for Desktop requires PKCE with HEX-encoded SHA-256 code_challenge
-  pendingCodeVerifier = crypto.randomBytes(32).toString('hex');
-  const codeChallenge = crypto
-    .createHash('sha256')
-    .update(pendingCodeVerifier)
-    .digest('hex');
+  prunePending();
+  const state = crypto.randomBytes(32).toString('hex');
+  const verifier = crypto.randomBytes(32).toString('hex');
+  pendingCodeVerifiers.set(state, { verifier, expiresAt: Date.now() + OAUTH_TTL_MS });
+  const codeChallenge = crypto.createHash('sha256').update(verifier).digest('hex');
 
   const scopes =
     settings.tiktokPostMode === 'DIRECT_POST' || settings.tiktokPostMode === 'DIRECT_POST_PRIVATE'
@@ -23,14 +28,18 @@ export function buildTikTokAuthUrl(settings: AppSettings): string {
     response_type: 'code',
     scope: scopes,
     redirect_uri: settings.tiktokRedirectUri,
-    state: 'toonflow_oauth',
+    state,
     code_challenge: codeChallenge,
     code_challenge_method: 'S256',
   });
   return `https://www.tiktok.com/v2/auth/authorize/?${params.toString()}`;
 }
 
-export async function exchangeTikTokCode(code: string): Promise<{ username: string }> {
+export async function exchangeTikTokCode(code: string, state: string): Promise<{ username: string }> {
+  prunePending();
+  const pending = pendingCodeVerifiers.get(state);
+  if (!pending || !state) throw new Error('OAuth TikTok state tidak valid atau kedaluwarsa. Silakan ulangi proses koneksi.');
+  pendingCodeVerifiers.delete(state);
   const settings = getSettings();
   const bodyParams: Record<string, string> = {
     client_key: settings.tiktokClientKey,
@@ -39,9 +48,7 @@ export async function exchangeTikTokCode(code: string): Promise<{ username: stri
     grant_type: 'authorization_code',
     redirect_uri: settings.tiktokRedirectUri,
   };
-  if (pendingCodeVerifier) {
-    bodyParams.code_verifier = pendingCodeVerifier;
-  }
+  bodyParams.code_verifier = pending.verifier;
 
   const res = await fetch('https://open.tiktokapis.com/v2/oauth/token/', {
     method: 'POST',
