@@ -166,9 +166,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   tiktokAccessTokenExpiresAt: 0,
   tiktokPostMode: 'INBOX_DRAFT',
   tiktokUsername: '',
-  facebookPageId: '',
-  facebookPageAccessToken: '',
-  facebookPageName: '',
   enableBgm: true,
   bgmVolume: 0.16,
   enableSfx: true,
@@ -178,7 +175,6 @@ export const DEFAULT_SCHEDULE: ScheduleConfig = {
   enabled: false,
   youtubeTime: '17:00',
   tiktokTime: '18:30',
-  facebookTime: '19:30',
   timezone: 'Asia/Jakarta',
   videosPerDay: 2,
   nicheRotation: [
@@ -199,6 +195,21 @@ function seedDefaults(): void {
     db.prepare('INSERT INTO schedules (id, config) VALUES (1, ?)').run(JSON.stringify(DEFAULT_SCHEDULE));
   }
 
+  // Remove retired Facebook integration credentials and schedule fields.
+  db.prepare("DELETE FROM settings WHERE key IN ('facebookPageId', 'facebookPageAccessToken', 'facebookPageName')").run();
+  const scheduleRow = db.prepare('SELECT config FROM schedules WHERE id = 1').get() as { config: string } | undefined;
+  if (scheduleRow) {
+    try {
+      const config = JSON.parse(scheduleRow.config) as Record<string, unknown>;
+      const { facebookTime: _retiredFacebookTime, ...cleanConfig } = config;
+      if (Array.isArray(cleanConfig.autoPublishPlatforms)) {
+        cleanConfig.autoPublishPlatforms = cleanConfig.autoPublishPlatforms.filter((platform) => platform !== 'facebook');
+      }
+      db.prepare('UPDATE schedules SET config = ? WHERE id = 1').run(JSON.stringify(cleanConfig));
+    } catch {
+      throw new Error('Konfigurasi jadwal ToonFlow tidak valid saat migrasi penghapusan Facebook.');
+    }
+  }
   const existingSettings = db.prepare('SELECT count(*) as c FROM settings').get() as { c: number };
   if (existingSettings.c === 0) {
     const stmt = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)');
@@ -282,8 +293,6 @@ const TRIM_SETTING_KEYS: ReadonlySet<string> = new Set([
   'youtubeAccessToken',
   'youtubeRefreshToken',
   'youtubeRedirectUri',
-  'facebookPageId',
-  'facebookPageAccessToken',
   'geminiApiKey',
   'openaiApiKey',
   'elevenlabsApiKey',
@@ -356,7 +365,7 @@ export function computeMonetizationScore(project: VideoProject): NonNullable<Vid
   let total = 0;
   if (durationOk) {
     total += 35;
-    notes.push('Durasi >60 detik: Memenuhi syarat TikTok Creator Rewards, YT Shorts & FB Reels.');
+    notes.push('Durasi >60 detik: Memenuhi syarat durasi untuk TikTok Creator Rewards dan YouTube Shorts.');
   } else {
     notes.push(`Durasi ${Math.round(project.totalDurationSec)} detik (<60d): Perpanjang naskah agar lolos TikTok Creator Rewards.`);
   }
