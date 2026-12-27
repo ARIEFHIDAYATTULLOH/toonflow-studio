@@ -74,6 +74,7 @@ export async function exchangeTikTokCode(code: string, state: string): Promise<{
   updateSettings({
     tiktokAccessToken: data.access_token,
     tiktokRefreshToken: data.refresh_token || settings.tiktokRefreshToken,
+    tiktokAccessTokenExpiresAt: Date.now() + Math.max(0, Number(data.expires_in || 3600) - 60) * 1000,
     tiktokUsername: username,
   });
 
@@ -85,7 +86,17 @@ async function getValidTikTokToken(): Promise<string> {
   if (!settings.tiktokAccessToken && !settings.tiktokRefreshToken) {
     throw new Error('TikTok belum terhubung. Buka Koneksi & Pengaturan untuk login TikTok API.');
   }
-  if (!settings.tiktokRefreshToken) return settings.tiktokAccessToken;
+  const hasKnownExpiry = Number(settings.tiktokAccessTokenExpiresAt) > 0;
+  if (settings.tiktokAccessToken && (!hasKnownExpiry || settings.tiktokAccessTokenExpiresAt > Date.now() + 60_000) && !settings.tiktokRefreshToken) {
+    return settings.tiktokAccessToken;
+  }
+  if (settings.tiktokAccessToken && hasKnownExpiry && settings.tiktokAccessTokenExpiresAt > Date.now() + 60_000) {
+    return settings.tiktokAccessToken;
+  }
+  if (!settings.tiktokRefreshToken) {
+    if (settings.tiktokAccessToken && !hasKnownExpiry) return settings.tiktokAccessToken;
+    throw new Error('Access token TikTok sudah kedaluwarsa dan refresh token tidak tersedia. Hubungkan ulang akun TikTok.');
+  }
 
   try {
     const res = await fetch('https://open.tiktokapis.com/v2/oauth/token/', {
@@ -103,16 +114,23 @@ async function getValidTikTokToken(): Promise<string> {
       updateSettings({
         tiktokAccessToken: data.access_token,
         tiktokRefreshToken: data.refresh_token || settings.tiktokRefreshToken,
+        tiktokAccessTokenExpiresAt: Date.now() + Math.max(0, Number(data.expires_in || 3600) - 60) * 1000,
       });
       return data.access_token;
     }
-    console.warn(
-      `[tiktok] Refresh token gagal (HTTP ${res.status}): ${data?.error || 'unknown'} — ${data?.error_description || 'periksa TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET, dan TIKTOK_REFRESH_TOKEN'}`
-    );
+    const reason = data?.error_description || data?.error || `HTTP ${res.status}`;
+    if (settings.tiktokAccessToken && (!hasKnownExpiry || settings.tiktokAccessTokenExpiresAt > Date.now())) {
+      console.warn(`[tiktok] Refresh token gagal; memakai access token lama yang masih dapat digunakan: ${reason}`);
+      return settings.tiktokAccessToken;
+    }
+    throw new Error(`Refresh token TikTok gagal: ${reason}. Hubungkan ulang akun TikTok.`);
   } catch (err) {
-    console.warn(`[tiktok] Refresh token network error: ${(err as Error).message}`);
+    if (settings.tiktokAccessToken && (!hasKnownExpiry || settings.tiktokAccessTokenExpiresAt > Date.now())) {
+      console.warn(`[tiktok] Refresh token gagal; memakai access token lama yang masih dapat digunakan: ${(err as Error).message}`);
+      return settings.tiktokAccessToken;
+    }
+    throw err;
   }
-  return settings.tiktokAccessToken;
 }
 
 export async function uploadToTikTok(
