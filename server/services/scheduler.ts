@@ -3,6 +3,7 @@ import cron, { type ScheduledTask } from 'node-cron';
 import type { NicheId, PlatformId, PublishLog, VideoProject } from '../../shared/types.js';
 import {
   OUTPUT_DIR,
+  backupDatabase,
   addPublishLog,
   getProject,
   getSchedule,
@@ -249,9 +250,21 @@ export function reloadScheduler(): void {
   }
   activeTasks = [];
 
+  // Database backup runs independently from content autopilot settings.
+  activeTasks.push(
+    cron.schedule('15 2 * * *', () => {
+      try {
+        const backup = backupDatabase();
+        console.log(`[Backup] Database tersimpan dan terverifikasi: ${backup.fileName}`);
+      } catch (err) {
+        console.error('[Backup] Backup database gagal:', (err as Error).message);
+      }
+    }, { timezone: 'Asia/Jakarta' })
+  );
+
   const sched = getSchedule();
   if (!sched.enabled) {
-    console.log('[Scheduler] Autopilot harian dalam mode nonaktif.');
+    console.log('[Scheduler] Autopilot harian nonaktif; backup database tetap aktif pukul 02:15 Asia/Jakarta.');
     return;
   }
 
