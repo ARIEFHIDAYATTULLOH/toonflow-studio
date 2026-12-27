@@ -1,13 +1,22 @@
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import type { AppSettings, VideoProject } from '../../../shared/types.js';
 import { getSettings, listAffiliates, updateSettings } from '../../db.js';
 
+const pendingStates = new Map<string, number>();
+const OAUTH_TTL_MS = 10 * 60 * 1000;
+
 export function buildYoutubeAuthUrl(settings: AppSettings): string {
+  const now = Date.now();
+  for (const [key, expiry] of pendingStates) if (expiry <= now) pendingStates.delete(key);
+  const state = crypto.randomBytes(32).toString('hex');
+  pendingStates.set(state, now + OAUTH_TTL_MS);
   const params = new URLSearchParams({
     client_id: settings.youtubeClientId,
     redirect_uri: settings.youtubeRedirectUri,
     response_type: 'code',
+    state,
     access_type: 'offline',
     prompt: 'consent',
     scope: [
@@ -19,7 +28,10 @@ export function buildYoutubeAuthUrl(settings: AppSettings): string {
   return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
 }
 
-export async function exchangeYoutubeCode(code: string): Promise<{ channelTitle: string }> {
+export async function exchangeYoutubeCode(code: string, state: string): Promise<{ channelTitle: string }> {
+  const expiry = pendingStates.get(state);
+  pendingStates.delete(state);
+  if (!state || !expiry || expiry <= Date.now()) throw new Error('OAuth YouTube state tidak valid atau kedaluwarsa. Silakan ulangi proses koneksi.');
   const settings = getSettings();
   const res = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
