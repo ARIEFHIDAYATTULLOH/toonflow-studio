@@ -4,8 +4,10 @@ import express from 'express';
 import cors from 'cors';
 import type { NicheId, PlatformId, VideoProject } from '../shared/types.js';
 import {
+  BACKUP_DIR,
   EXPORTS_DIR,
   OUTPUT_DIR,
+  backupDatabase,
   ROOT_DIR,
   deleteAffiliate,
   deleteProject,
@@ -435,6 +437,37 @@ app.put('/api/affiliates/:id', (req, res) => {
 app.delete('/api/affiliates/:id', (req, res) => {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(routeId(req) || '')) return res.status(400).json({ error: 'ID affiliate tidak valid.' });
   res.json({ deleted: deleteAffiliate(routeId(req)) });
+});
+
+// Local database backups
+app.get('/api/backups', (_req, res) => {
+  try {
+    if (!fs.existsSync(BACKUP_DIR)) return res.json({ backups: [] });
+    const backups = fs.readdirSync(BACKUP_DIR)
+      .filter((name) => /^toonflow-.*\.db$/.test(name))
+      .map((name) => {
+        const filePath = path.join(BACKUP_DIR, name);
+        const stat = fs.statSync(filePath);
+        return { fileName: name, sizeBytes: stat.size, createdAt: stat.mtime.toISOString() };
+      })
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ backups });
+  } catch (err) {
+    res.status(500).json({ error: `Gagal membaca daftar backup: ${(err as Error).message}` });
+  }
+});
+
+app.post('/api/backups', rateLimit(3, 60 * 60 * 1000), (_req, res) => {
+  try {
+    const backup = backupDatabase();
+    const stat = fs.statSync(backup.filePath);
+    res.status(201).json({
+      backup: { fileName: backup.fileName, sizeBytes: stat.size, createdAt: stat.mtime.toISOString() },
+    });
+  } catch (err) {
+    res.status(503).json({ error: `Backup gagal: ${(err as Error).message}` });
+  }
 });
 
 // Settings
