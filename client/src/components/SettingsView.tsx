@@ -335,7 +335,7 @@ export function SettingsView({ onSaved }: { onSaved: () => void }) {
               <Database className="w-4 h-4 text-emerald-400" /> Backup Database
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              Backup otomatis setiap hari pukul 02.15 WIB, terlepas dari status autopilot. Retensi backup otomatis 30 hari.
+              Saat ToonFlow aktif, backup otomatis berjalan setiap hari pukul 02.15 WIB, terlepas dari status autopilot. File backup yang berusia lebih dari 30 hari dibersihkan otomatis.
             </p>
           </div>
           <button
