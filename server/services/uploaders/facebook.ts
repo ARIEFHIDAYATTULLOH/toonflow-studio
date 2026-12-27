@@ -6,8 +6,12 @@ export async function testFacebookPageConnection(
   pageId: string,
   pageAccessToken: string
 ): Promise<{ name: string; followers?: number }> {
-  const url = `https://graph.facebook.com/v21.0/${encodeURIComponent(pageId)}?fields=id,name,followers_count&access_token=${encodeURIComponent(pageAccessToken)}`;
-  const res = await fetch(url);
+  const url = `https://graph.facebook.com/v21.0/${encodeURIComponent(pageId)}?fields=id,name,followers_count`;
+  // Keep the Page token out of the URL so it is less likely to be copied into
+  // browser history, reverse-proxy access logs, or diagnostic URL captures.
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${pageAccessToken}` },
+  });
   const data: any = await res.json();
   if (!res.ok || data.error) {
     throw new Error(`Facebook Graph API error: ${data?.error?.message || res.status}`);
