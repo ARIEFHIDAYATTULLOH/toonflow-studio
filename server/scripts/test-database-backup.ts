@@ -80,12 +80,47 @@ async function main(): Promise<void> {
   closeDatabase();
   const relativeBackupPath = path.relative(testRoot, backup.filePath);
   const tsxCli = path.join(originalRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs');
-  const restore = spawnSync(process.execPath, [
+  const runRestore = (input: string) => spawnSync(process.execPath, [
     tsxCli,
     restoreScript,
-    relativeBackupPath,
+    input,
   ], { cwd: testRoot, encoding: 'utf8', windowsHide: true });
 
+  const { DatabaseSync: TestDatabaseSync } = await import('node:sqlite');
+  const assertCurrentDatabaseIntact = () => {
+    const currentPath = path.join(testRoot, 'data', 'toonflow.db');
+    assert.ok(fs.existsSync(currentPath), 'current database must remain present after rejected restore');
+    const current = new TestDatabaseSync(currentPath, { readOnly: true });
+    try {
+      const integrity = current.prepare('PRAGMA integrity_check').get() as { integrity_check?: string } | undefined;
+      assert.equal(integrity?.integrity_check, 'ok', 'current database must remain healthy after rejected restore');
+      const setting = current.prepare("SELECT value FROM settings WHERE key = 'youtubeClientId'").get() as { value: string } | undefined;
+      assert.equal(setting ? JSON.parse(setting.value) : null, 'keep-this-setting', 'current database data must remain unchanged');
+    } finally {
+      current.close();
+    }
+  };
+
+  // Reject a valid SQLite file located outside the backup directory.
+  const outsideBackup = path.join(os.tmpdir(), `toonflow-outside-backup-${process.pid}.db`);
+  fs.copyFileSync(backup.filePath, outsideBackup);
+  try {
+    const outsideRestore = runRestore(outsideBackup);
+    assert.notEqual(outsideRestore.status, 0, 'restore must reject a database outside data/backups');
+    assertCurrentDatabaseIntact();
+  } finally {
+    fs.rmSync(outsideBackup, { force: true });
+  }
+
+  // Reject a corrupt backup and preserve the currently installed database.
+  const corruptBackup = path.join(testRoot, 'data', 'backups', 'corrupt-test.db');
+  fs.writeFileSync(corruptBackup, 'this is not a SQLite database');
+  const corruptRestore = runRestore(path.relative(testRoot, corruptBackup));
+  assert.notEqual(corruptRestore.status, 0, 'restore must reject a corrupt backup');
+  assertCurrentDatabaseIntact();
+  fs.rmSync(corruptBackup, { force: true });
+
+  const restore = runRestore(relativeBackupPath);
   assert.equal(
     restore.status,
     0,
