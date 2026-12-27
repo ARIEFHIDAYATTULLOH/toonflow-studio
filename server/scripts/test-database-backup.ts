@@ -16,7 +16,7 @@ async function main(): Promise<void> {
   // Keep every database/key/backup operation inside an isolated temporary root.
   // This test must never open or restore the operator's real data/toonflow.db.
   process.chdir(testRoot);
-  const { BACKUP_DIR, backupDatabase, closeDatabase } = await import(dbModuleUrl);
+  const { backupDatabase, closeDatabase } = await import(dbModuleUrl);
   const { decryptSecret, encryptSecret } = await import(secretStoreUrl);
 
   const migrationScript = `
