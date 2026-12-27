@@ -2,6 +2,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import express from 'express';
 import cors from 'cors';
+import crypto from 'node:crypto';
 import type { NicheId, PlatformId, VideoProject } from '../shared/types.js';
 import {
   EXPORTS_DIR,
@@ -39,22 +40,77 @@ import {
 import { fetchYoutubePerformance } from './services/youtubeAnalytics.js';
 
 const PORT = Number(process.env.PORT || 3456);
-const app = express();
+const HOST = process.env.HOST || '127.0.0.1';
+const API_TOKEN = process.env.TOONFLOW_API_TOKEN?.trim() || '';
+const isLoopbackHost = ['127.0.0.1', 'localhost', '::1'].includes(HOST);
+if (!isLoopbackHost && API_TOKEN.length < 32) {
+  throw new Error('TOONFLOW_API_TOKEN wajib diatur minimal 32 karakter saat HOST bukan loopback.');
+}
 
-app.use(cors());
-app.use(express.json({ limit: '10mb' }));
+const app = express();
+app.disable('x-powered-by');
+
+const configuredOrigins = (process.env.TOONFLOW_ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((value) => value.trim())
+  .filter(Boolean);
+const allowedOrigins = new Set([
+  ...configuredOrigins,
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  `http://localhost:${PORT}`,
+  `http://127.0.0.1:${PORT}`,
+]);
+
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.has(origin)) return callback(null, true);
+    return callback(new Error('Origin tidak diizinkan.'));
+  },
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'X-API-Token'],
+  credentials: false,
+  maxAge: 600,
+}));
+app.use(express.json({ limit: '2mb' }));
+
+// All API routes require the configured token when one is enabled.
+// Local-only mode remains convenient, but the server binds to loopback by default.
+app.use('/api', (req, res, next) => {
+  if (API_TOKEN && req.get('x-api-token') !== API_TOKEN) {
+    return res.status(401).json({ error: 'API token tidak valid atau belum diatur di browser.' });
+  }
+  next();
+});
 
 // Static media serving with Range request support for smooth HTML5 video scrubbing
 app.use('/media/output', express.static(OUTPUT_DIR));
 app.use('/media/exports', express.static(EXPORTS_DIR));
 
 function maskSettings(s: ReturnType<typeof getSettings>) {
+  const secretKeys = [
+    'geminiApiKey', 'openaiApiKey', 'elevenlabsApiKey',
+    'youtubeClientSecret', 'youtubeAccessToken', 'youtubeRefreshToken',
+    'tiktokClientSecret', 'tiktokAccessToken', 'tiktokRefreshToken',
+    'facebookPageAccessToken',
+  ] as const;
+  const safe = { ...s } as Record<string, unknown>;
+  for (const key of secretKeys) {
+    safe[key] = '';
+    safe[`has${key[0].toUpperCase()}${key.slice(1)}`] = Boolean(s[key]);
+  }
   return {
-    ...s,
+    ...safe,
     youtubeConnected: Boolean(s.youtubeAccessToken || s.youtubeRefreshToken),
     tiktokConnected: Boolean(s.tiktokAccessToken || s.tiktokRefreshToken),
     facebookConnected: Boolean(s.facebookPageId && s.facebookPageAccessToken),
   };
+}
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[char] || char);
 }
 
 // Dashboard overview
@@ -264,10 +320,24 @@ app.get('/api/settings', (_req, res) => {
 });
 
 app.put('/api/settings', (req, res) => {
-  const body = { ...(req.body || {}) };
-  delete body.youtubeConnected;
-  delete body.tiktokConnected;
-  delete body.facebookConnected;
+  const incoming = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+    ? req.body as Record<string, unknown>
+    : {};
+  const current = getSettings();
+  const allowed = new Set(Object.keys(current));
+  const secretKeys = new Set([
+    'geminiApiKey', 'openaiApiKey', 'elevenlabsApiKey',
+    'youtubeClientSecret', 'youtubeAccessToken', 'youtubeRefreshToken',
+    'tiktokClientSecret', 'tiktokAccessToken', 'tiktokRefreshToken',
+    'facebookPageAccessToken',
+  ]);
+  const body: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(incoming)) {
+    if (!allowed.has(key) || key.endsWith('Connected') || key.startsWith('has')) continue;
+    // Blank secret fields mean "leave unchanged"; credentials are never echoed to the browser.
+    if (secretKeys.has(key) && (value === '' || value == null)) continue;
+    body[key] = value;
+  }
   const saved = updateSettings(body);
   res.json({ settings: maskSettings(saved) });
 });
@@ -284,7 +354,8 @@ app.get('/api/auth/youtube/url', (_req, res) => {
 app.get('/api/auth/youtube/callback', async (req, res) => {
   try {
     const code = String(req.query.code || '');
-    const result = await exchangeYoutubeCode(code);
+    const state = String(req.query.state || '');
+    const result = await exchangeYoutubeCode(code, state);
     res.send(`<html><body style="font-family:sans-serif;background:#0f172a;color:#fff;padding:40px;text-align:center;">
       <h2>✅ YouTube Berhasil Terhubung!</h2>
       <p>Channel: <strong>${result.channelTitle}</strong></p>
@@ -308,7 +379,8 @@ app.get('/api/auth/tiktok/url', (_req, res) => {
 app.get('/api/auth/tiktok/callback', async (req, res) => {
   try {
     const code = String(req.query.code || '');
-    const result = await exchangeTikTokCode(code);
+    const state = String(req.query.state || '');
+    const result = await exchangeTikTokCode(code, state);
     res.send(`<html><body style="font-family:sans-serif;background:#0f172a;color:#fff;padding:40px;text-align:center;">
       <h2>✅ TikTok Berhasil Terhubung!</h2>
       <p>Akun: <strong>${result.username}</strong></p>
@@ -390,7 +462,7 @@ if (fs.existsSync(distClientDir)) {
 
 reloadScheduler();
 
-app.listen(PORT, () => {
+app.listen(PORT, HOST, () => {
   console.log(`\n🚀 ToonFlow Studio berjalan di http://localhost:${PORT}`);
   console.log(`   API Health: http://localhost:${PORT}/api/dashboard\n`);
 });
