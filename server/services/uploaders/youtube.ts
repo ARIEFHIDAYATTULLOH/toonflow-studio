@@ -63,6 +63,7 @@ export async function exchangeYoutubeCode(code: string, state: string): Promise<
   updateSettings({
     youtubeAccessToken: data.access_token,
     youtubeRefreshToken: data.refresh_token || settings.youtubeRefreshToken,
+    youtubeAccessTokenExpiresAt: Date.now() + Math.max(0, Number(data.expires_in || 3600) - 60) * 1000,
     youtubeChannelTitle: channelTitle,
   });
 
@@ -74,24 +75,47 @@ export async function getValidYoutubeAccessToken(): Promise<string> {
   if (!settings.youtubeRefreshToken && !settings.youtubeAccessToken) {
     throw new Error('YouTube belum terhubung. Buka Koneksi & Pengaturan untuk OAuth2.');
   }
-  if (!settings.youtubeRefreshToken) return settings.youtubeAccessToken;
-
-  const res = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: settings.youtubeClientId,
-      client_secret: settings.youtubeClientSecret,
-      refresh_token: settings.youtubeRefreshToken,
-      grant_type: 'refresh_token',
-    }),
-  });
-  const data: any = await res.json();
-  if (!res.ok || !data.access_token) {
+  const hasKnownExpiry = Number(settings.youtubeAccessTokenExpiresAt) > 0;
+  if (settings.youtubeAccessToken && hasKnownExpiry && settings.youtubeAccessTokenExpiresAt > Date.now() + 60_000) {
     return settings.youtubeAccessToken;
   }
-  updateSettings({ youtubeAccessToken: data.access_token });
-  return data.access_token;
+  if (!settings.youtubeRefreshToken) {
+    if (settings.youtubeAccessToken && !hasKnownExpiry) return settings.youtubeAccessToken;
+    throw new Error('Access token YouTube sudah kedaluwarsa dan refresh token tidak tersedia. Hubungkan ulang akun YouTube.');
+  }
+
+  try {
+    const res = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: settings.youtubeClientId,
+        client_secret: settings.youtubeClientSecret,
+        refresh_token: settings.youtubeRefreshToken,
+        grant_type: 'refresh_token',
+      }),
+    });
+    const data: any = await res.json();
+    if (res.ok && data.access_token) {
+      updateSettings({
+        youtubeAccessToken: data.access_token,
+        youtubeAccessTokenExpiresAt: Date.now() + Math.max(0, Number(data.expires_in || 3600) - 60) * 1000,
+      });
+      return data.access_token;
+    }
+    const reason = data?.error_description || data?.error || `HTTP ${res.status}`;
+    if (settings.youtubeAccessToken && (!hasKnownExpiry || settings.youtubeAccessTokenExpiresAt > Date.now())) {
+      console.warn(`[youtube] Refresh token gagal; memakai access token lama yang masih dapat digunakan: ${reason}`);
+      return settings.youtubeAccessToken;
+    }
+    throw new Error(`Refresh token YouTube gagal: ${reason}. Hubungkan ulang akun YouTube.`);
+  } catch (err) {
+    if (settings.youtubeAccessToken && (!hasKnownExpiry || settings.youtubeAccessTokenExpiresAt > Date.now())) {
+      console.warn(`[youtube] Refresh token gagal; memakai access token lama yang masih dapat digunakan: ${(err as Error).message}`);
+      return settings.youtubeAccessToken;
+    }
+    throw err;
+  }
 }
 
 export async function uploadToYouTube(
