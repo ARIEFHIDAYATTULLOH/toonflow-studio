@@ -50,7 +50,7 @@ try {
   assert.equal(
     migration.status,
     0,
-    `legacy Facebook migration should pass. stdout: ${migration.stdout}\\nstderr: ${migration.stderr}`
+    `legacy Facebook migration should pass. stdout: ${migration.stdout}\nstderr: ${migration.stderr}`
   );
 } finally {
   fs.rmSync(migrationRoot, { recursive: true, force: true });
@@ -63,7 +63,7 @@ assert.equal(decryptSecret(encrypted), testSecret, 'secret should decrypt to its
 
 const backup = backupDatabase();
 assert.ok(fs.existsSync(backup.filePath), 'backup file should exist');
-assert.match(backup.fileName, /^toonflow-.*\\.db$/);
+assert.match(backup.fileName, /^toonflow-.*\.db$/);
 
 const verification = new DatabaseSync(backup.filePath, { readOnly: true });
 try {
@@ -85,7 +85,7 @@ const restore = spawnSync(process.execPath, [
 assert.equal(
   restore.status,
   0,
-  `restore command should succeed. stdout: ${restore.stdout}\\nstderr: ${restore.stderr}`
+  `restore command should succeed. stdout: ${restore.stdout}\nstderr: ${restore.stderr}`
 );
 
 const restoredDbPath = path.join(process.cwd(), 'data', 'toonflow.db');
