@@ -16,7 +16,7 @@ async function main(): Promise<void> {
   // Keep every database/key/backup operation inside an isolated temporary root.
   // This test must never open or restore the operator's real data/toonflow.db.
   process.chdir(testRoot);
-  const { backupDatabase, closeDatabase } = await import(dbModuleUrl);
+  const { backupDatabase, closeDatabase, updateSettings } = await import(dbModuleUrl);
   const { decryptSecret, encryptSecret } = await import(secretStoreUrl);
 
   const migrationScript = `
@@ -65,6 +65,7 @@ async function main(): Promise<void> {
   assert.notEqual(encrypted, testSecret, 'secret should not be stored as plaintext');
   assert.equal(decryptSecret(encrypted), testSecret, 'secret should decrypt to its original value');
 
+  updateSettings({ youtubeClientId: 'restore-preservation-sentinel' });
   const backup = backupDatabase();
   assert.ok(fs.existsSync(backup.filePath), 'backup file should exist');
   assert.match(backup.fileName, /^toonflow-.*\.db$/);
@@ -95,7 +96,7 @@ async function main(): Promise<void> {
       const integrity = current.prepare('PRAGMA integrity_check').get() as { integrity_check?: string } | undefined;
       assert.equal(integrity?.integrity_check, 'ok', 'current database must remain healthy after rejected restore');
       const setting = current.prepare("SELECT value FROM settings WHERE key = 'youtubeClientId'").get() as { value: string } | undefined;
-      assert.equal(setting ? JSON.parse(setting.value) : null, 'keep-this-setting', 'current database data must remain unchanged');
+      assert.equal(setting ? JSON.parse(setting.value) : null, 'restore-preservation-sentinel', 'current database data must remain unchanged');
     } finally {
       current.close();
     }
