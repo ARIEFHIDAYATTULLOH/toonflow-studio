@@ -67,7 +67,7 @@ async function main(): Promise<void> {
 
   const backup = backupDatabase();
   assert.ok(fs.existsSync(backup.filePath), 'backup file should exist');
-  assert.match(backup.fileName, /^toonflow-.*\\.db$/);
+  assert.match(backup.fileName, /^toonflow-.*\.db$/);
 
   const verification = new (await import('node:sqlite')).DatabaseSync(backup.filePath, { readOnly: true });
   try {
