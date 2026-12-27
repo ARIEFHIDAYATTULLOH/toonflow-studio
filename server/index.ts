@@ -2,7 +2,6 @@ import path from 'node:path';
 import fs from 'node:fs';
 import express from 'express';
 import cors from 'cors';
-import crypto from 'node:crypto';
 import type { NicheId, PlatformId, VideoProject } from '../shared/types.js';
 import {
   EXPORTS_DIR,
