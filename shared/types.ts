@@ -51,7 +51,7 @@ export type TimeOfDay = 'pagi' | 'siang' | 'sore' | 'malam';
 
 export type SfxId = 'whoosh' | 'pop' | 'ding' | 'splash';
 
-export type PlatformId = 'youtube' | 'tiktok' | 'facebook' | 'export';
+export type PlatformId = 'youtube' | 'tiktok' | 'export';
 
 export interface SceneCharacter {
   id: string;
@@ -123,7 +123,6 @@ export interface ScheduleConfig {
   enabled: boolean;
   youtubeTime: string; // HH:mm
   tiktokTime: string;
-  facebookTime: string;
   timezone: string;
   videosPerDay: number;
   nicheRotation: NicheId[]; // 7 entries Mon-Sun or Sun-Sat (0=Sun..6=Sat)
@@ -185,9 +184,6 @@ export interface AppSettings {
   tiktokAccessTokenExpiresAt: number;
   tiktokPostMode: 'DIRECT_POST' | 'DIRECT_POST_PRIVATE' | 'INBOX_DRAFT';
   tiktokUsername: string;
-  facebookPageId: string;
-  facebookPageAccessToken: string;
-  facebookPageName: string;
   enableBgm: boolean;
   bgmVolume: number;
   enableSfx: boolean;
