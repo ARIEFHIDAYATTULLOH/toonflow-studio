@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import { decryptSecret, encryptSecret, isEncryptedSecret } from './services/secretStore.js';
 import type {
   AffiliateItem,
   AppSettings,
@@ -258,6 +259,13 @@ function seedDefaults(): void {
 
 seedDefaults();
 
+const ENCRYPTED_SETTING_KEYS: ReadonlySet<string> = new Set([
+  'geminiApiKey', 'openaiApiKey', 'elevenlabsApiKey',
+  'youtubeClientSecret', 'youtubeAccessToken', 'youtubeRefreshToken',
+  'tiktokClientSecret', 'tiktokAccessToken', 'tiktokRefreshToken',
+  'facebookPageAccessToken',
+]);
+
 const TRIM_SETTING_KEYS: ReadonlySet<string> = new Set([
   'tiktokClientKey',
   'tiktokClientSecret',
@@ -281,11 +289,20 @@ const TRIM_SETTING_KEYS: ReadonlySet<string> = new Set([
 export function getSettings(): AppSettings {
   const rows = db.prepare('SELECT key, value FROM settings').all() as { key: string; value: string }[];
   const merged: Record<string, any> = { ...DEFAULT_SETTINGS };
+  const migrate = db.prepare('UPDATE settings SET value = ? WHERE key = ?');
   for (const r of rows) {
     try {
       merged[r.key] = JSON.parse(r.value);
     } catch {
       merged[r.key] = r.value;
+    }
+    if (ENCRYPTED_SETTING_KEYS.has(r.key) && typeof merged[r.key] === 'string' && merged[r.key]) {
+      if (isEncryptedSecret(merged[r.key])) {
+        merged[r.key] = decryptSecret(merged[r.key]);
+      } else {
+        // Transparently encrypt existing plaintext credentials on first read.
+        migrate.run(JSON.stringify(encryptSecret(merged[r.key])), r.key);
+      }
     }
     if (TRIM_SETTING_KEYS.has(r.key) && typeof merged[r.key] === 'string') {
       merged[r.key] = merged[r.key].trim();
@@ -301,7 +318,10 @@ export function updateSettings(partial: Partial<AppSettings>): AppSettings {
   for (const [k, rawVal] of Object.entries(next)) {
     const v = TRIM_SETTING_KEYS.has(k) && typeof rawVal === 'string' ? rawVal.trim() : rawVal;
     next[k] = v;
-    stmt.run(k, JSON.stringify(v));
+    const storedValue = ENCRYPTED_SETTING_KEYS.has(k) && typeof v === 'string' && v
+      ? encryptSecret(v)
+      : v;
+    stmt.run(k, JSON.stringify(storedValue));
   }
   return next as AppSettings;
 }
