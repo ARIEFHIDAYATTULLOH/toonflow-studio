@@ -2,6 +2,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { backupDatabase } from '../db.js';
+import { decryptSecret, encryptSecret } from '../services/secretStore.js';
+
+const testSecret = 'toonflow-secret-store-smoke-test';
+const encrypted = encryptSecret(testSecret);
+assert.notEqual(encrypted, testSecret, 'secret should not be stored as plaintext');
+assert.equal(decryptSecret(encrypted), testSecret, 'secret should decrypt to its original value');
 
 const backup = backupDatabase();
 assert.ok(fs.existsSync(backup.filePath), 'backup file should exist');
