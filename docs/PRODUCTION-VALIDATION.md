@@ -9,7 +9,6 @@ This checklist separates automated checks from account- and machine-specific acc
 - Use a dedicated test channel/Page wherever possible. A successful connection test does not prove that publishing permissions are approved.
 - Disable the schedule and autopilot while validating individual integrations.
 - Keep a verified database backup before changing credentials or testing restore.
-- The app's current Facebook Reels uploader finishes with `video_state=PUBLISHED`. Treat a Facebook upload as a public post, not a draft test.
 - YouTube immediate upload is public. Do not use a production channel for an initial upload test unless public posting is intended.
 - TikTok's default `INBOX_DRAFT` mode sends the video to the creator's TikTok inbox for review. Direct Post can publish, and `DIRECT_POST_PRIVATE` requests SELF_ONLY privacy.
 
@@ -74,14 +73,6 @@ Do not delete the original database or its backups until the disposable restore 
 5. Do not switch to `DIRECT_POST` until TikTok has approved the app for the required production scopes and the account is ready for public posting. `DIRECT_POST_PRIVATE` requests SELF_ONLY privacy but still requires the applicable TikTok permissions and review.
 6. Record the publish ID and final state, but never record the access token.
 
-## E. Facebook Page connection and Reels publishing
-
-1. Confirm the Meta app, Page role, required Page permissions, and Page access token are valid for the intended Page.
-2. Enter Page ID and Page Access Token only in ToonFlow Settings, then use the Facebook connection test.
-3. Confirm the Page name is returned and Settings shows Facebook connected.
-4. The connection test is a read-only Page lookup. It does not prove Reels publishing permission.
-5. The current Reels uploader explicitly finishes with `video_state=PUBLISHED`. Only run an upload test against a dedicated test Page or when a public test Reel is approved.
-6. Confirm the Reel URL, playback, caption, and publication log.
 
 ## F. Go-live gate
 
@@ -91,7 +82,6 @@ Enable scheduled production or public publishing only after all applicable items
 - [ ] Disposable restore drill passes and media folders have a separate backup plan.
 - [ ] YouTube OAuth reconnect and an intentionally approved upload test pass.
 - [ ] TikTok OAuth reconnect and Inbox Draft delivery pass; Direct Post is separately approved before use.
-- [ ] Facebook Page read-only connection test passes; a public Reels test is explicitly approved.
 - [ ] Schedule and autopilot are configured only after individual tests pass.
 - [ ] The operator knows how to stop the app and restore a known-good database backup.
 
