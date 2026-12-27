@@ -47,6 +47,12 @@ export interface DashboardData {
   recentLogs: PublishLog[];
 }
 
+export interface DatabaseBackupInfo {
+  fileName: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
 export interface SettingsResponse extends AppSettings {
   hasGeminiApiKey?: boolean;
   hasOpenaiApiKey?: boolean;
@@ -115,6 +121,8 @@ export const api = {
     }),
   deleteAffiliate: (id: string) =>
     jsonReq<{ deleted: boolean }>(`/api/affiliates/${id}`, { method: 'DELETE' }),
+  getBackups: () => jsonReq<{ backups: DatabaseBackupInfo[] }>('/api/backups'),
+  createBackup: () => jsonReq<{ backup: DatabaseBackupInfo }>('/api/backups', { method: 'POST' }),
   getSettings: () => jsonReq<{ settings: SettingsResponse }>('/api/settings'),
   updateSettings: (payload: Partial<AppSettings>) =>
     jsonReq<{ settings: SettingsResponse }>('/api/settings', {
