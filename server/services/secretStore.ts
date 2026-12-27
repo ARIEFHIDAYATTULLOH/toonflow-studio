@@ -67,7 +67,6 @@ function loadKey(): Buffer {
 
 export function encryptSecret(value: string): string {
   if (!value) return value;
-  if (value.startsWith(PREFIX)) return value;
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', loadKey(), iv);
   const encrypted = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
