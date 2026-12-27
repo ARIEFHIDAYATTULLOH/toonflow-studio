@@ -40,7 +40,7 @@ Publishing permissions, platform review, account eligibility, API quotas, and co
 
 ## Configuration
 
-Open Settings to configure the channel identity, AI provider, voice, platform credentials, and OAuth connections. Secret fields are write-only in the interface: the app reports whether a secret is stored but never sends the saved value back to the browser. Leaving a secret input blank preserves its existing value.
+Open Settings to configure the channel identity, AI provider, voice, platform credentials, and OAuth connections. Secret fields are write-only in the interface: the app reports whether a secret is stored but never sends the saved value back to the browser. Credentials are encrypted at rest with AES-256-GCM; Windows protects the encryption key using the current Windows user's DPAPI. Leaving a secret input blank preserves its existing value. Moving the database to another Windows user or PC requires reconnecting platform accounts and entering API keys again.
 
 The default OAuth callback URLs use port 3456:
 
@@ -59,6 +59,7 @@ Read [Backup and Restore](docs/BACKUP-RESTORE.md) before restoring a database. B
 
 ```powershell
 npm run build
+npm run test:db
 npm run test:pipeline
 ```
 
