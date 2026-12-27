@@ -49,6 +49,13 @@ if (!isLoopbackHost) {
 
 const app = express();
 app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
 
 const configuredOrigins = (process.env.TOONFLOW_ALLOWED_ORIGINS || '')
   .split(',')
@@ -472,6 +479,7 @@ app.post('/api/backups', rateLimit(3, 60 * 60 * 1000), (_req, res) => {
 
 // Settings
 app.get('/api/settings', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   res.json({ settings: maskSettings(getSettings()) });
 });
 
@@ -560,10 +568,11 @@ app.get('/api/auth/tiktok/callback', async (req, res) => {
 app.post('/api/auth/facebook/test', rateLimit(10, 10 * 60 * 1000), async (req, res) => {
   try {
     const { pageId, pageAccessToken } = req.body || {};
-    if (!pageId || !pageAccessToken) {
-      return res.status(400).json({ error: 'Page ID dan Page Access Token wajib diisi.' });
+    if (typeof pageId !== 'string' || !pageId.trim() || pageId.length > 200 ||
+        typeof pageAccessToken !== 'string' || !pageAccessToken.trim() || pageAccessToken.length > 10000) {
+      return res.status(400).json({ error: 'Page ID dan Page Access Token harus diisi dengan format yang valid.' });
     }
-    const info = await testFacebookPageConnection(String(pageId), String(pageAccessToken));
+    const info = await testFacebookPageConnection(pageId.trim(), pageAccessToken.trim());
     res.json({ connected: true, ...info });
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
@@ -573,7 +582,10 @@ app.post('/api/auth/facebook/test', rateLimit(10, 10 * 60 * 1000), async (req, r
 // AI Auto-Reply Comments
 app.post('/api/comments/auto-reply', rateLimit(3, 10 * 60 * 1000), async (req, res) => {
   try {
-    const dryRun = Boolean(req.body?.dryRun);
+    if (req.body?.dryRun !== undefined && typeof req.body.dryRun !== 'boolean') {
+      return res.status(400).json({ error: 'Parameter dryRun harus berupa boolean.' });
+    }
+    const dryRun = req.body?.dryRun === true;
     const repliedIds = new Set<string>();
     const [youtube, tiktok] = await Promise.all([
       autoReplyYouTubeComments(repliedIds, { dryRun, maxReplies: 10 }),
