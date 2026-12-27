@@ -56,21 +56,13 @@ export function SettingsView({ onSaved }: { onSaved: () => void }) {
       `TTS_PROVIDER=${s.ttsProvider}`,
       `TTS_VOICE=${s.ttsVoice}`,
       `TTS_RATE=${s.ttsRate}`,
-      s.geminiApiKey ? `GEMINI_API_KEY=${s.geminiApiKey}` : '',
-      s.openaiApiKey ? `OPENAI_API_KEY=${s.openaiApiKey}` : '',
-      s.elevenlabsApiKey ? `ELEVENLABS_API_KEY=${s.elevenlabsApiKey}` : '',
       s.youtubeClientId ? `YOUTUBE_CLIENT_ID=${s.youtubeClientId}` : '',
-      s.youtubeClientSecret ? `YOUTUBE_CLIENT_SECRET=${s.youtubeClientSecret}` : '',
-      s.youtubeRefreshToken ? `YOUTUBE_REFRESH_TOKEN=${s.youtubeRefreshToken}` : '',
       s.tiktokClientKey ? `TIKTOK_CLIENT_KEY=${s.tiktokClientKey}` : '',
-      s.tiktokClientSecret ? `TIKTOK_CLIENT_SECRET=${s.tiktokClientSecret}` : '',
-      s.tiktokAccessToken ? `TIKTOK_ACCESS_TOKEN=${s.tiktokAccessToken}` : '',
-      s.tiktokRefreshToken ? `TIKTOK_REFRESH_TOKEN=${s.tiktokRefreshToken}` : '',
       `TIKTOK_POST_MODE=${s.tiktokPostMode}`,
     ].filter(Boolean);
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
-      setMsg('✅ Template GitHub Secrets berhasil disalin ke clipboard! Tempel ke GitHub → Settings → Secrets and variables → Actions.');
+      setMsg('✅ Template non-rahasia disalin. Secret/token tidak diekspor dari aplikasi demi keamanan. Masukkan secret secara manual di GitHub Actions Secrets.');
     } catch {
       setMsg('Gagal menyalin otomatis. Pastikan izin clipboard browser aktif.');
     }
@@ -180,21 +172,21 @@ export function SettingsView({ onSaved }: { onSaved: () => void }) {
               type="password"
               value={s.geminiApiKey}
               onChange={(e) => setS({ ...s, geminiApiKey: e.target.value })}
-              placeholder="Gemini API Key (opsional)"
+              placeholder={s.hasGeminiApiKey ? "Gemini API Key tersimpan (kosongkan untuk mempertahankan)" : "Gemini API Key (opsional)"}
               className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white"
             />
             <input
               type="password"
               value={s.openaiApiKey}
               onChange={(e) => setS({ ...s, openaiApiKey: e.target.value })}
-              placeholder="OpenAI API Key (opsional)"
+              placeholder={s.hasOpenaiApiKey ? "OpenAI API Key tersimpan (kosongkan untuk mempertahankan)" : "OpenAI API Key (opsional)"}
               className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white"
             />
             <input
               type="password"
               value={s.elevenlabsApiKey}
               onChange={(e) => setS({ ...s, elevenlabsApiKey: e.target.value })}
-              placeholder="ElevenLabs API Key (opsional)"
+              placeholder={s.hasElevenlabsApiKey ? "ElevenLabs API Key tersimpan (kosongkan untuk mempertahankan)" : "ElevenLabs API Key (opsional)"}
               className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white"
             />
           </div>
@@ -242,7 +234,7 @@ export function SettingsView({ onSaved }: { onSaved: () => void }) {
               type="password"
               value={s.youtubeClientSecret}
               onChange={(e) => setS({ ...s, youtubeClientSecret: e.target.value })}
-              placeholder="Google OAuth Client Secret"
+              placeholder={s.hasYoutubeClientSecret ? "Client Secret tersimpan (kosongkan untuk mempertahankan)" : "Google OAuth Client Secret"}
               className="w-full px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
             />
             <div className="flex items-center justify-between gap-2">
@@ -277,7 +269,7 @@ export function SettingsView({ onSaved }: { onSaved: () => void }) {
                 type="password"
                 value={s.tiktokClientSecret}
                 onChange={(e) => setS({ ...s, tiktokClientSecret: e.target.value })}
-                placeholder="TikTok Client Secret"
+                placeholder={s.hasTiktokClientSecret ? "Client Secret tersimpan (kosongkan untuk mempertahankan)" : "TikTok Client Secret"}
                 className="w-full px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white"
               />
             </div>
