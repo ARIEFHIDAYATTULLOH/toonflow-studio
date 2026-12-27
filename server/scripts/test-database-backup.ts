@@ -100,6 +100,11 @@ async function main(): Promise<void> {
     } finally {
       current.close();
     }
+    // SQLite may leave sidecar files after a read-only inspection of a WAL-mode
+    // database on Linux. The connection is closed, so remove only these test-root
+    // sidecars before invoking the restore CLI's intentional live-WAL guard.
+    fs.rmSync(currentPath + '-wal', { force: true });
+    fs.rmSync(currentPath + '-shm', { force: true });
   };
 
   // Reject a valid SQLite file located outside the backup directory.
