@@ -16,7 +16,6 @@ import { generateProjectFromIdea } from './ideaGenerator.js';
 import { renderProjectVideo } from './videoRenderer.js';
 import { uploadToYouTube } from './uploaders/youtube.js';
 import { uploadToTikTok } from './uploaders/tiktok.js';
-import { uploadToFacebookReels } from './uploaders/facebook.js';
 import { exportProjectBundle } from './uploaders/exportBundle.js';
 
 let activeTasks: ScheduledTask[] = [];
@@ -269,7 +268,7 @@ export function reloadScheduler(): void {
   }
 
   const tz = sched.timezone || 'Asia/Jakarta';
-  const earliest = [sched.youtubeTime, sched.tiktokTime, sched.facebookTime].sort()[0] || '17:00';
+  const earliest = [sched.youtubeTime, sched.tiktokTime].sort()[0] || '17:00';
   const prepTime = subtractMinutes(earliest, 30);
   const prep = parseTime(prepTime);
 
@@ -293,7 +292,6 @@ export function reloadScheduler(): void {
   const slots: Array<{ platform: PlatformId; time: string }> = [
     { platform: 'youtube', time: sched.youtubeTime },
     { platform: 'tiktok', time: sched.tiktokTime },
-    { platform: 'facebook', time: sched.facebookTime },
   ];
 
   for (const slot of slots) {
@@ -321,6 +319,6 @@ export function reloadScheduler(): void {
   }
 
   console.log(
-    `[Scheduler] Aktif (${tz}): Produksi ${prepTime} | YT ${sched.youtubeTime} | TT ${sched.tiktokTime} | FB ${sched.facebookTime}`
+    `[Scheduler] Aktif (${tz}): Produksi ${prepTime} | YT ${sched.youtubeTime} | TT ${sched.tiktokTime}`
   );
 }
