@@ -51,6 +51,8 @@ export interface SettingsResponse extends AppSettings {
   hasGeminiApiKey?: boolean;
   hasOpenaiApiKey?: boolean;
   hasElevenlabsApiKey?: boolean;
+  hasOpenaiApiKey?: boolean;
+  hasElevenlabsApiKey?: boolean;
   hasYoutubeClientSecret?: boolean;
   hasTiktokClientSecret?: boolean;
   youtubeConnected?: boolean;
