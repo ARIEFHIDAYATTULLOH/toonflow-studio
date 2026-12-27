@@ -5,9 +5,6 @@
 - Do not expose port `3456` directly to the internet or your LAN. Remote access requires a separately reviewed authenticated reverse-proxy design, including protected media delivery.
 - CORS is restricted to configured origins and the local Vite/production origins.
 
-## Optional API token
-Set `TOONFLOW_API_TOKEN` to a random value of at least 32 characters to add an additional API header check. If set, provide the same value at frontend build time as `VITE_TOONFLOW_API_TOKEN`. Never commit either value.
-
 ## Secrets
 - Settings responses deliberately redact API keys, OAuth client secrets, access tokens, refresh tokens, and Facebook page tokens.
 - An empty secret field on save means keep the existing secret. To rotate a secret, enter the new value.
