@@ -141,12 +141,12 @@ async function synthesizeEdgeTts(
       return;
     } catch (err) {
       lastErr = err as Error;
-      if (attempt < 4) {
+      if (attempt < 2) {
         await new Promise((r) => setTimeout(r, 900 * attempt));
       }
     }
   }
-  throw lastErr || new Error('Edge TTS gagal setelah 4 percobaan');
+  throw lastErr || new Error('Edge TTS gagal setelah 2 percobaan');
 }
 
 function splitForGoogleTts(text: string, maxLen = 175): string[] {
