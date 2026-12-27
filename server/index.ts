@@ -43,8 +43,11 @@ const PORT = Number(process.env.PORT || 3456);
 const HOST = process.env.HOST || '127.0.0.1';
 const API_TOKEN = process.env.TOONFLOW_API_TOKEN?.trim() || '';
 const isLoopbackHost = ['127.0.0.1', 'localhost', '::1'].includes(HOST);
-if (!isLoopbackHost && API_TOKEN.length < 32) {
-  throw new Error('TOONFLOW_API_TOKEN wajib diatur minimal 32 karakter saat HOST bukan loopback.');
+if (!isLoopbackHost) {
+  throw new Error('Untuk keamanan, ToonFlow hanya boleh bind ke loopback (127.0.0.1/localhost/::1). Akses jaringan publik belum didukung.');
+}
+if (API_TOKEN && API_TOKEN.length < 32) {
+  throw new Error('TOONFLOW_API_TOKEN harus minimal 32 karakter bila diaktifkan.');
 }
 
 const app = express();
