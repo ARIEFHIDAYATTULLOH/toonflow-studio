@@ -9,10 +9,12 @@
 - Responses include basic browser hardening headers. Settings responses use `Cache-Control: no-store`.
 
 ## Secrets
-- Settings responses deliberately redact API keys, OAuth client secrets, access tokens, refresh tokens, and Facebook page tokens.
+- API keys, OAuth client secrets, access tokens, refresh tokens, and Facebook page tokens are encrypted at rest with AES-256-GCM. On Windows, the random encryption key is protected with the current Windows user's DPAPI; on other operating systems, a local key file with restricted creation permissions is used.
+- Existing plaintext credentials are transparently encrypted the first time settings are loaded. Settings responses deliberately redact all secret values.
 - An empty secret field on save means keep the existing secret. To rotate a secret, enter the new value.
 - GitHub Actions secrets must be entered directly in GitHub repository Settings → Secrets and variables → Actions. ToonFlow does not reveal saved secrets for copying.
-- Existing credentials remain in the local SQLite database. Restrict access to the Windows user account and back up `data/toonflow.db` securely.
+- Encrypted credentials remain in the local SQLite database. Restrict access to the Windows user account and back up `data/toonflow.db` securely.
+- The DPAPI key file is intentionally not copied into database backups. Restore on the same Windows user profile keeps the existing key. Moving a database to a different PC or Windows user requires reconnecting accounts and entering API keys again.
 - Access-token expiry timestamps are stored. YouTube and TikTok access tokens are reused until near expiry and refreshed when possible. Older existing tokens without expiry metadata remain compatible and are refreshed when a refresh token is available.
 
 ## OAuth
