@@ -559,20 +559,6 @@ app.get('/api/auth/tiktok/callback', async (req, res) => {
   }
 });
 
-app.post('/api/auth/facebook/test', rateLimit(10, 10 * 60 * 1000), async (req, res) => {
-  try {
-    const { pageId, pageAccessToken } = req.body || {};
-    if (typeof pageId !== 'string' || !pageId.trim() || pageId.length > 200 ||
-        typeof pageAccessToken !== 'string' || !pageAccessToken.trim() || pageAccessToken.length > 10000) {
-      return res.status(400).json({ error: 'Page ID dan Page Access Token harus diisi dengan format yang valid.' });
-    }
-    const info = await testFacebookPageConnection(pageId.trim(), pageAccessToken.trim());
-    res.json({ connected: true, ...info });
-  } catch (err) {
-    res.status(500).json({ error: (err as Error).message });
-  }
-});
-
 // AI Auto-Reply Comments
 app.post('/api/comments/auto-reply', rateLimit(3, 10 * 60 * 1000), async (req, res) => {
   try {
