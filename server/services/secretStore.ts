@@ -8,16 +8,28 @@ const KEY_PATH = path.join(DATA_DIR, '.toonflow-secret-key.dpapi');
 const PREFIX = 'enc:v1:';
 let cachedKey: Buffer | null = null;
 
+function powershellExecutable(): string {
+  const systemRoot = process.env.SystemRoot || process.env.SYSTEMROOT;
+  if (systemRoot) {
+    return path.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  }
+  return 'powershell.exe';
+}
+
+function powerShellFailure(result: ReturnType<typeof spawnSync>): string {
+  return result.error?.message || result.stderr?.trim() || `exit code ${result.status ?? 'unknown'}`;
+}
+
 function protectWithWindowsDpapi(plainKey: string): string {
   const script = "$ErrorActionPreference='Stop'; $plain=[Console]::In.ReadToEnd().Trim(); $secure=ConvertTo-SecureString -String $plain -AsPlainText -Force; [Console]::Out.Write((ConvertFrom-SecureString -SecureString $secure))";
-  const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+  const result = spawnSync(powershellExecutable(), ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], {
     input: plainKey,
     encoding: 'utf8',
     windowsHide: true,
     timeout: 15000,
   });
   if (result.status !== 0 || !result.stdout.trim()) {
-    throw new Error('Windows DPAPI gagal melindungi kunci rahasia ToonFlow. Pastikan Windows PowerShell tersedia.');
+    throw new Error(`Windows DPAPI gagal melindungi kunci rahasia ToonFlow: ${powerShellFailure(result)}`);
   }
   return result.stdout.trim();
 }
@@ -31,7 +43,7 @@ function unprotectWithWindowsDpapi(protectedKey: string): string {
     timeout: 15000,
   });
   if (result.status !== 0 || !result.stdout.trim()) {
-    throw new Error('Kunci DPAPI ToonFlow tidak dapat dibuka. Jalankan aplikasi menggunakan akun Windows yang sama dengan saat kunci dibuat.');
+    throw new Error(`Kunci DPAPI ToonFlow tidak dapat dibuka dengan akun Windows ini: ${powerShellFailure(result)}`);
   }
   return result.stdout.trim();
 }
