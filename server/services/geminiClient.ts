@@ -6,9 +6,9 @@
 
 const DEFAULT_MODEL_CHAIN = [
   'gemini-3.5-flash-lite',
+  'gemini-3.8-flash',
   'gemini-2.5-flash-lite',
   'gemini-2.5-flash',
-  'gemini-2.0-flash',
 ];
 
 function getModelCandidates(): string[] {
@@ -43,36 +43,46 @@ export async function callGeminiGenerateText(options: {
     if (maxOutputTokens) generationConfig.maxOutputTokens = maxOutputTokens;
     if (responseMimeType) generationConfig.responseMimeType = responseMimeType;
 
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig,
-        }),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
+    // Retry transient 503/429 high-demand spikes up to 2 times per model
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig,
+          }),
+          signal: AbortSignal.timeout(timeoutMs),
+        });
 
-      if (!res.ok) {
-        const bodyText = await res.text();
-        errors.push(`${model} (${res.status}): ${bodyText.slice(0, 220)}`);
-        // Retry next model on 404 / 400 model-not-found / 429 quota / 503 overload
-        if ([400, 404, 429, 500, 503].includes(res.status)) {
+        if (!res.ok) {
+          const bodyText = await res.text();
+          if ((res.status === 503 || res.status === 429) && attempt < 2) {
+            await new Promise((r) => setTimeout(r, 2500 * attempt));
+            continue;
+          }
+          errors.push(`${model} (${res.status}): ${bodyText.slice(0, 220)}`);
+          if ([400, 404, 429, 500, 503].includes(res.status)) {
+            break;
+          }
+          throw new Error(`Gemini API error ${res.status}: ${bodyText}`);
+        }
+
+        const data: any = await res.json();
+        const text = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+        if (!text) {
+          errors.push(`${model}: empty response`);
+          break;
+        }
+        return { text, modelUsed: model };
+      } catch (err) {
+        if (attempt < 2) {
+          await new Promise((r) => setTimeout(r, 2000));
           continue;
         }
-        throw new Error(`Gemini API error ${res.status}: ${bodyText}`);
+        errors.push(`${model}: ${(err as Error).message}`);
       }
-
-      const data: any = await res.json();
-      const text = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
-      if (!text) {
-        errors.push(`${model}: empty response`);
-        continue;
-      }
-      return { text, modelUsed: model };
-    } catch (err) {
-      errors.push(`${model}: ${(err as Error).message}`);
     }
   }
 
