@@ -49,26 +49,12 @@ export function exportProjectBundle(
     hashtagsLine,
   ].join('\n');
 
-  const fbMeta = [
-    `CAPTION FACEBOOK REELS:`,
-    '',
-    project.title,
-    '',
-    project.description,
-    '',
-    project.ctaQuestion,
-    ...(aff ? ['', `🛒 ${aff.ctaTemplate} ${aff.url}`] : []),
-    '',
-    hashtagsLine,
-  ].join('\n');
-
   const pinnedComment = aff
     ? `🛒 ${aff.ctaTemplate}\n${aff.url}\n\n${project.ctaQuestion}`
     : `${project.ctaQuestion}\nJangan lupa follow untuk cerita animasi seru setiap hari!`;
 
   fs.writeFileSync(path.join(exportDir, 'youtube_metadata.txt'), youtubeMeta, 'utf-8');
   fs.writeFileSync(path.join(exportDir, 'tiktok_caption.txt'), tiktokMeta, 'utf-8');
-  fs.writeFileSync(path.join(exportDir, 'facebook_caption.txt'), fbMeta, 'utf-8');
   fs.writeFileSync(path.join(exportDir, 'pinned_comment_affiliate.txt'), pinnedComment, 'utf-8');
 
   return {
