@@ -358,12 +358,12 @@ app.get('/api/auth/youtube/callback', async (req, res) => {
     const result = await exchangeYoutubeCode(code, state);
     res.send(`<html><body style="font-family:sans-serif;background:#0f172a;color:#fff;padding:40px;text-align:center;">
       <h2>✅ YouTube Berhasil Terhubung!</h2>
-      <p>Channel: <strong>${result.channelTitle}</strong></p>
+      <p>Channel: <strong>${escapeHtml(result.channelTitle)}</strong></p>
       <p>Silakan tutup tab ini dan kembali ke ToonFlow Studio.</p>
     </body></html>`);
   } catch (err) {
     res.status(500).send(`<html><body style="font-family:sans-serif;background:#0f172a;color:#f87171;padding:40px;">
-      <h2>Gagal Menghubungkan YouTube</h2><pre>${(err as Error).message}</pre>
+      <h2>Gagal Menghubungkan YouTube</h2><pre>${escapeHtml((err as Error).message)}</pre>
     </body></html>`);
   }
 });
@@ -383,7 +383,7 @@ app.get('/api/auth/tiktok/callback', async (req, res) => {
     const result = await exchangeTikTokCode(code, state);
     res.send(`<html><body style="font-family:sans-serif;background:#0f172a;color:#fff;padding:40px;text-align:center;">
       <h2>✅ TikTok Berhasil Terhubung!</h2>
-      <p>Akun: <strong>${result.username}</strong></p>
+      <p>Akun: <strong>${escapeHtml(result.username)}</strong></p>
       <p>Silakan tutup tab ini dan kembali ke ToonFlow Studio.</p>
     </body></html>`);
   } catch (err) {
