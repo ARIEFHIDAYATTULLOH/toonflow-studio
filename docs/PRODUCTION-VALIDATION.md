@@ -6,7 +6,7 @@ This checklist separates automated checks from account- and machine-specific acc
 
 - Keep ToonFlow bound to `127.0.0.1`. Do not expose port `3456` to the LAN or internet.
 - Never paste API keys, OAuth client secrets, access tokens, refresh tokens, cookies, or backup files into chat, GitHub issues, screenshots, or logs.
-- Use a dedicated test channel/Page wherever possible. A successful connection test does not prove that publishing permissions are approved.
+- Use a dedicated YouTube test channel and TikTok test account wherever possible. A successful connection test does not prove that publishing permissions are approved.
 - Disable the schedule and autopilot while validating individual integrations.
 - Keep a verified database backup before changing credentials or testing restore.
 - YouTube immediate upload is public. Do not use a production channel for an initial upload test unless public posting is intended.
