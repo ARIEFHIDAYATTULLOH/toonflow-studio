@@ -67,20 +67,11 @@ app.use(cors({
     return callback(new Error('Origin tidak diizinkan.'));
   },
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'X-API-Token'],
+  allowedHeaders: ['Content-Type'],
   credentials: false,
   maxAge: 600,
 }));
 app.use(express.json({ limit: '2mb' }));
-
-// All API routes require the configured token when one is enabled.
-// Local-only mode remains convenient, but the server binds to loopback by default.
-app.use('/api', (req, res, next) => {
-  if (API_TOKEN && req.get('x-api-token') !== API_TOKEN) {
-    return res.status(401).json({ error: 'API token tidak valid atau belum diatur di browser.' });
-  }
-  next();
-});
 
 // Static media serving with Range request support for smooth HTML5 video scrubbing
 app.use('/media/output', express.static(OUTPUT_DIR));
