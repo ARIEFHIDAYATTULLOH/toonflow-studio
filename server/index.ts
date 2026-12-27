@@ -121,8 +121,13 @@ function rateLimit(maxRequests: number, windowMs: number) {
   };
 }
 
+function routeId(req: express.Request): string {
+  const value = req.params.id;
+  return typeof value === 'string' ? value : '';
+}
+
 function validProjectId(req: express.Request, res: express.Response, next: express.NextFunction) {
-  if (!/^[A-Za-z0-9_-]{1,128}$/.test(req.params.id || '')) {
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(routeId(req))) {
     return res.status(400).json({ error: 'ID proyek tidak valid.' });
   }
   next();
@@ -222,7 +227,7 @@ app.get('/api/projects', (_req, res) => {
 });
 
 app.get('/api/projects/:id', validProjectId, (req, res) => {
-  const p = getProject(req.params.id);
+  const p = getProject(routeId(req));
   if (!p) return res.status(404).json({ error: 'Project tidak ditemukan' });
   res.json({ project: p });
 });
@@ -251,7 +256,7 @@ app.post('/api/projects', async (req, res) => {
 });
 
 app.put('/api/projects/:id', validProjectId, (req, res) => {
-  const existing = getProject(req.params.id);
+  const existing = getProject(routeId(req));
   if (!existing) return res.status(404).json({ error: 'Project tidak ditemukan' });
   const incoming = req.body as Partial<VideoProject>;
   const merged: VideoProject = {
@@ -270,13 +275,13 @@ app.put('/api/projects/:id', validProjectId, (req, res) => {
 });
 
 app.delete('/api/projects/:id', validProjectId, (req, res) => {
-  const ok = deleteProject(req.params.id);
+  const ok = deleteProject(routeId(req));
   res.json({ deleted: ok });
 });
 
 // Render video
 app.post('/api/projects/:id/render', validProjectId, rateLimit(3, 5 * 60 * 1000), async (req, res) => {
-  const project = getProject(req.params.id);
+  const project = getProject(routeId(req));
   if (!project) return res.status(404).json({ error: 'Project tidak ditemukan' });
   if (project.status === 'rendering') {
     return res.status(409).json({ error: 'Video sedang dirender' });
@@ -291,12 +296,12 @@ app.post('/api/projects/:id/render', validProjectId, rateLimit(3, 5 * 60 * 1000)
 });
 
 app.get('/api/projects/:id/progress', validProjectId, (req, res) => {
-  res.json({ progress: getRenderProgress(req.params.id) });
+  res.json({ progress: getRenderProgress(routeId(req)) });
 });
 
 // Publish / Export
 app.post('/api/projects/:id/publish', validProjectId, rateLimit(5, 10 * 60 * 1000), async (req, res) => {
-  const project = getProject(req.params.id);
+  const project = getProject(routeId(req));
   if (!project) return res.status(404).json({ error: 'Project tidak ditemukan' });
   if (!project.videoPath) {
     return res.status(400).json({ error: 'Video belum dirender. Klik Render HD MP4 terlebih dahulu.' });
@@ -410,13 +415,13 @@ app.post('/api/affiliates', (req, res) => {
 
 app.put('/api/affiliates/:id', (req, res) => {
   const body = req.body || {};
-  if (!/^[A-Za-z0-9_-]{1,128}$/.test(req.params.id || '')) return res.status(400).json({ error: 'ID affiliate tidak valid.' });
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(routeId(req) || '')) return res.status(400).json({ error: 'ID affiliate tidak valid.' });
   if (typeof body.name !== 'string' || !body.name.trim() || body.name.length > 120 || !isSafeHttpUrl(body.url)) {
     return res.status(400).json({ error: 'Nama affiliate (maksimal 120 karakter) dan URL HTTP/HTTPS yang valid wajib diisi.' });
   }
   if (body.niche !== undefined && !validNiches.has(String(body.niche))) return res.status(400).json({ error: 'Kategori niche affiliate tidak valid.' });
   const affiliate = saveAffiliate({
-    id: req.params.id,
+    id: routeId(req),
     name: body.name.trim(),
     niche: (body.niche || 'pertanian') as NicheId,
     url: body.url,
@@ -428,8 +433,8 @@ app.put('/api/affiliates/:id', (req, res) => {
 });
 
 app.delete('/api/affiliates/:id', (req, res) => {
-  if (!/^[A-Za-z0-9_-]{1,128}$/.test(req.params.id || '')) return res.status(400).json({ error: 'ID affiliate tidak valid.' });
-  res.json({ deleted: deleteAffiliate(req.params.id) });
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(routeId(req) || '')) return res.status(400).json({ error: 'ID affiliate tidak valid.' });
+  res.json({ deleted: deleteAffiliate(routeId(req)) });
 });
 
 // Settings
