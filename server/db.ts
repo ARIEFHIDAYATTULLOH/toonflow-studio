@@ -94,14 +94,14 @@ db.exec(`
 export const DEFAULT_SETTINGS: AppSettings = {
   channelHandle: '@ToonFlowID',
   channelName: 'ToonFlow ID',
-  targetDurationSec: 68,
+  targetDurationSec: 64,
   textProvider: 'local',
   geminiApiKey: '',
   openaiApiKey: '',
   bgProvider: 'procedural',
   ttsProvider: 'edge',
   ttsVoice: 'id-ID-ArdiNeural',
-  ttsRate: '+6%',
+  ttsRate: '+12%',
   elevenlabsApiKey: '',
   elevenlabsVoiceId: 'pNInz6obpgDQGcFmaJgB',
   youtubeClientId: '',
@@ -121,7 +121,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   facebookPageAccessToken: '',
   facebookPageName: '',
   enableBgm: true,
-  bgmVolume: 0.14,
+  bgmVolume: 0.16,
   enableSfx: true,
 };
 
@@ -131,15 +131,15 @@ export const DEFAULT_SCHEDULE: ScheduleConfig = {
   tiktokTime: '18:30',
   facebookTime: '19:30',
   timezone: 'Asia/Jakarta',
-  videosPerDay: 1,
+  videosPerDay: 2,
   nicheRotation: [
-    'pertanian', // Sun
+    'fakta_unik', // Sun
     'pertanian', // Mon
     'kesehatan', // Tue
-    'pertanian', // Wed
-    'keuangan', // Thu
+    'keuangan', // Wed
+    'fakta_unik', // Thu
     'pertanian', // Fri
-    'fakta_unik', // Sat
+    'kesehatan', // Sat
   ],
   autoPublishPlatforms: ['youtube', 'tiktok', 'export'],
 };

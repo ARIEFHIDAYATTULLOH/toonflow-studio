@@ -13,6 +13,7 @@ import {
 import { generateProjectFromIdea } from '../services/ideaGenerator.js';
 import { renderProjectVideo } from '../services/videoRenderer.js';
 import { getTodayNiche, publishProjectToPlatforms } from '../services/scheduler.js';
+import { fetchYoutubePerformance } from '../services/youtubeAnalytics.js';
 
 interface CiHistoryEntry {
   niche: NicheId;
@@ -138,8 +139,19 @@ async function main() {
     ? rawPlatforms
     : ['export'];
 
-  // 5. Generate draft storyboard
-  const draft = await generateProjectFromIdea({ niche });
+  // 4b. Inspect live YouTube performance to guide viral hook & topic selection
+  const ytPerf = await fetchYoutubePerformance(10);
+  if (ytPerf.ok) {
+    console.log(
+      `[CI] [YT ANALYTICS] Channel "${ytPerf.channelTitle}": ${ytPerf.subscribers} subs, ${ytPerf.totalChannelViews} total views, avg ${ytPerf.avgViews} views/video, avg like rate ${ytPerf.avgLikeRatePct}%, ${ytPerf.totalRecentComments} comments`
+    );
+  }
+
+  // 5. Generate draft storyboard (guided by real channel performance when available)
+  const draft = await generateProjectFromIdea({
+    niche,
+    performanceHint: ytPerf.ok ? ytPerf.winningPromptHint : undefined,
+  });
   saveProject(draft);
   console.log(`[CI] Draft dibuat: "${draft.title}" (${draft.scenes.length} adegan)`);
 
@@ -170,6 +182,10 @@ async function main() {
     )
     .join('\n');
 
+  const analyticsMd = ytPerf.ok
+    ? `\n### 📊 Review Performa YouTube (${ytPerf.channelTitle})\n- **Subscribers:** ${ytPerf.subscribers} | **Total Views:** ${ytPerf.totalChannelViews} | **Avg Views (10 terakhir):** ${ytPerf.avgViews} | **Avg Like Rate:** ${ytPerf.avgLikeRatePct}%\n${ytPerf.bestVideo ? `- **Video Terbaik:** [${ytPerf.bestVideo.title}](${ytPerf.bestVideo.url}) (${ytPerf.bestVideo.views} views, ${ytPerf.bestVideo.likes} likes, ${ytPerf.bestVideo.comments} komen)\n` : ''}${ytPerf.diagnosis.map((d) => `- 💡 ${d}`).join('\n')}\n`
+    : '';
+
   writeStepSummary(`
 ## 🎬 ToonFlow Studio — Daily Autopilot Summary
 - **Judul:** ${rendered.title}
@@ -181,6 +197,7 @@ async function main() {
 | Platform | Status | Detail |
 | --- | --- | --- |
 ${rows}
+${analyticsMd}
 `);
 }
 

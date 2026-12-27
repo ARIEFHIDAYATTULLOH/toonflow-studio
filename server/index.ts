@@ -36,6 +36,7 @@ import {
   autoReplyTikTokBusinessComments,
   autoReplyYouTubeComments,
 } from './services/commentAutoReply.js';
+import { fetchYoutubePerformance } from './services/youtubeAnalytics.js';
 
 const PORT = Number(process.env.PORT || 3456);
 const app = express();
@@ -343,6 +344,16 @@ app.post('/api/comments/auto-reply', async (req, res) => {
       autoReplyTikTokBusinessComments(repliedIds, { dryRun, maxReplies: 10 }),
     ]);
     res.json({ youtube, tiktok });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// YouTube Channel & Video Performance Analytics
+app.get('/api/analytics/youtube', async (_req, res) => {
+  try {
+    const report = await fetchYoutubePerformance(10);
+    res.json({ report });
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
   }

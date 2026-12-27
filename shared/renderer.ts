@@ -1342,41 +1342,66 @@ function drawHookBanner(ctx: any, hookText: string, globalTime: number, isThumbn
 
 function drawSubtitle(ctx: any, sub: SubtitleChunk, globalTime: number): void {
   const local = Math.max(0, globalTime - sub.startSec);
-  const pop = local < 0.14 ? lerp(0.84, 1.06, local / 0.14) : local < 0.22 ? lerp(1.06, 1.0, (local - 0.14) / 0.08) : 1.0;
+  const chunkDur = Math.max(0.25, sub.endSec - sub.startSec);
+  const progress = clamp(local / chunkDur, 0, 0.999);
+  const pop = local < 0.12 ? lerp(0.86, 1.07, local / 0.12) : local < 0.2 ? lerp(1.07, 1.0, (local - 0.12) / 0.08) : 1.0;
 
   ctx.save();
-  ctx.translate(540, 1410);
+  // Safe-zone sweet spot: clearly above TikTok/Shorts bottom captions & description UI
+  ctx.translate(540, 1275);
   ctx.scale(pop, pop);
 
-  ctx.font = `900 74px ${FONT_BLACK}`;
+  ctx.font = `900 72px ${FONT_BLACK}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
   ctx.miterLimit = 2;
 
-  const words = sub.text.trim().split(/\s+/);
-  const spaceW = ctx.measureText(' ').width;
+  const words = sub.text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) {
+    ctx.restore();
+    return;
+  }
+  const activeIdx = Math.min(words.length - 1, Math.floor(progress * words.length));
+  const spaceW = ctx.measureText(' ').width + 6;
   const widths = words.map((w) => ctx.measureText(w).width);
   const totalW = widths.reduce((a, b) => a + b, 0) + spaceW * Math.max(0, words.length - 1);
 
-  // Drop shadow pass
+  // Subtle dark readable backdrop pill behind the active karaoke word
   let x = -totalW / 2;
+  words.forEach((_w, i) => {
+    if (i === activeIdx) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+      ctx.strokeStyle = '#FACC15';
+      ctx.lineWidth = 5;
+      drawRoundedRect(ctx, x - 16, -46, widths[i] + 32, 92, 22);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    x += widths[i] + spaceW;
+  });
+
+  // Drop shadow pass
+  x = -totalW / 2;
   words.forEach((w, i) => {
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillText(w, x + 4, 8);
     x += widths[i] + spaceW;
   });
 
-  // Outline + crisp white (with yellow emphasis word) fill pass
+  // Outline + vibrant active-word karaoke highlight pass
   x = -totalW / 2;
   words.forEach((w, i) => {
     const clean = w.toLowerCase().replace(/[^a-z0-9]/g, '');
     const isEmph =
       sub.emphasisWord && clean === sub.emphasisWord.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const isActive = i === activeIdx;
     ctx.strokeStyle = '#000000';
     ctx.lineWidth = 17;
     ctx.strokeText(w, x, 0);
-    ctx.fillStyle = isEmph ? '#FFE44D' : '#FFFFFF';
+    ctx.fillStyle = isActive ? '#FFE44D' : isEmph ? '#4ADE80' : '#FFFFFF';
     ctx.fillText(w, x, 0);
     x += widths[i] + spaceW;
   });
@@ -1476,32 +1501,77 @@ function drawProgressBar(ctx: any, globalTime: number, totalDuration: number): v
   ctx.restore();
 }
 
+function drawStepCounterBadge(ctx: any, sceneIndex: number, totalScenes: number): void {
+  if (!totalScenes || totalScenes <= 1) return;
+  const label = `BAGIAN ${sceneIndex + 1}/${totalScenes}`;
+  ctx.save();
+  ctx.font = `900 26px ${FONT_BLACK}`;
+  const w = ctx.measureText(label).width + 36;
+  const x = LOGICAL_W - 44 - w;
+  ctx.fillStyle = 'rgba(15,23,42,0.72)';
+  ctx.strokeStyle = 'rgba(250,204,21,0.75)';
+  ctx.lineWidth = 3;
+  drawRoundedRect(ctx, x, 118, w, 52, 26);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#FEF08A';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, x + w / 2, 144);
+  ctx.restore();
+}
+
+function drawMidLikeNudge(ctx: any, localTime: number): void {
+  if (localTime > 3.2) return;
+  const enter = easeOutBack(clamp(localTime / 0.35, 0, 1));
+  const fade = localTime > 2.6 ? clamp(1 - (localTime - 2.6) / 0.6, 0, 1) : 1;
+  const pulse = 1 + Math.sin(localTime * 8) * 0.04;
+  ctx.save();
+  ctx.globalAlpha = fade;
+  ctx.translate(540, 232);
+  ctx.scale(enter * pulse, enter * pulse);
+
+  ctx.fillStyle = 'rgba(225, 29, 72, 0.94)';
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 6;
+  drawRoundedRect(ctx, -290, -34, 580, 68, 34);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = `900 29px ${FONT_BLACK}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('TAP LIKE KALAU BARU TAHU!', 0, 2);
+  ctx.restore();
+}
+
 function drawEndingCtaOverlay(ctx: any, localTime: number): void {
   const enter = easeOutBack(clamp(localTime / 0.45, 0, 1));
   const pulse = 1 + Math.sin(localTime * 7) * 0.04;
   ctx.save();
-  ctx.translate(540, 290);
+  ctx.translate(540, 295);
   ctx.scale(enter * pulse, enter * pulse);
 
-  ctx.fillStyle = 'rgba(15,23,42,0.92)';
+  ctx.fillStyle = 'rgba(15,23,42,0.94)';
   ctx.strokeStyle = '#10B981';
   ctx.lineWidth = 9;
-  drawRoundedRect(ctx, -430, -96, 860, 192, 36);
+  drawRoundedRect(ctx, -435, -104, 870, 208, 36);
   ctx.fill();
   ctx.stroke();
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `900 44px ${FONT_BLACK}`;
+  ctx.font = `900 42px ${FONT_BLACK}`;
   ctx.fillStyle = '#FEF08A';
-  ctx.fillText('SUKA CERITA INI?', 0, -34);
+  ctx.fillText('SUKA CERITA INI? IKUTI BESOK!', 0, -40);
 
   ctx.fillStyle = '#EF4444';
-  drawRoundedRect(ctx, -395, 10, 790, 66, 33);
+  drawRoundedRect(ctx, -400, 10, 800, 70, 35);
   ctx.fill();
   ctx.font = `900 28px ${FONT_BLACK}`;
   ctx.fillStyle = '#FFFFFF';
-  ctx.fillText('LIKE • KOMEN • SUBSCRIBE & FOLLOW!', 0, 44);
+  ctx.fillText('LIKE  •  KOMEN  •  SUBSCRIBE & FOLLOW  >>>', 0, 46);
   ctx.restore();
 }
 
@@ -1550,21 +1620,23 @@ export function renderFrame(params: RenderContext): void {
   const sy = height / LOGICAL_H;
   ctx.scale(sx, sy);
 
-  // Camera motion transform
+  // Kinetic camera motion transform (keeps every second visually dynamic for retention)
   const p = clamp(totalSceneDur > 0 ? localTimeSec / totalSceneDur : 0, 0, 1);
-  let camScale = 1.0;
+  let camScale = 1.02;
   let camX = 0;
-  let camY = 0;
+  let camY = Math.sin(globalTimeSec * 1.4) * 5;
   if (scene.cameraMotion === 'zoom_in') {
-    camScale = lerp(1.0, 1.09, p);
+    camScale = lerp(1.0, 1.12, p);
   } else if (scene.cameraMotion === 'zoom_out') {
-    camScale = lerp(1.09, 1.0, p);
+    camScale = lerp(1.12, 1.0, p);
   } else if (scene.cameraMotion === 'pan_left') {
-    camScale = 1.06;
-    camX = lerp(28, -28, p);
+    camScale = 1.08;
+    camX = lerp(34, -34, p);
   } else if (scene.cameraMotion === 'pan_right') {
-    camScale = 1.06;
-    camX = lerp(-28, 28, p);
+    camScale = 1.08;
+    camX = lerp(-34, 34, p);
+  } else {
+    camScale = lerp(1.01, 1.06, p);
   }
 
   ctx.save();
@@ -1577,7 +1649,7 @@ export function renderFrame(params: RenderContext): void {
 
   // 2. Characters (with snappy entrance pop on scene transitions + reaction bubbles)
   const groundY = scene.background === 'pos_ronda' ? 1315 : scene.background === 'kolam_bioflok' ? 1380 : 1365;
-  const entrance = isThumbnail ? 1 : easeOutBack(clamp(localTimeSec / 0.35, 0, 1));
+  const entrance = isThumbnail ? 1 : easeOutBack(clamp(localTimeSec / 0.32, 0, 1));
   scene.characters.forEach((ch, idx) => {
     let cx = 540;
     let cScale = 1.18;
@@ -1591,9 +1663,9 @@ export function renderFrame(params: RenderContext): void {
     const slideOffset =
       isThumbnail || scene.index === 0
         ? 0
-        : (1 - clamp(localTimeSec / 0.35, 0, 1)) * (ch.side === 'left' ? -60 : ch.side === 'right' ? 60 : 40);
+        : (1 - clamp(localTimeSec / 0.32, 0, 1)) * (ch.side === 'left' ? -68 : ch.side === 'right' ? 68 : 44);
     drawCharacter(ctx, ch, cx + slideOffset, groundY, cScale * (0.9 + 0.1 * entrance), globalTimeSec, voiceEnergy, idx);
-    if (!isThumbnail && ch.expression !== 'normal' && localTimeSec > 0.2) {
+    if (!isThumbnail && ch.expression !== 'normal' && localTimeSec > 0.18) {
       const bubbleX = cx + slideOffset + (ch.side === 'right' ? -105 : 105);
       drawReactionBubble(ctx, ch.expression, bubbleX, groundY - 505, globalTimeSec + idx);
     }
@@ -1620,10 +1692,21 @@ export function renderFrame(params: RenderContext): void {
     ctx.restore();
   }
 
+  // 4b. Step progress pill (top-right safe zone — encourages watching until final step)
+  if (!isThumbnail && totalScenes) {
+    drawStepCounterBadge(ctx, scene.index, totalScenes);
+  }
+
   // 5. Scene Highlight Pill (hidden on final scene where CTA card sits)
   const isFinalScene = Boolean(totalScenes && scene.index === totalScenes - 1);
   if (scene.highlightText && !isThumbnail && !isFinalScene && (globalTimeSec > 3.6 || scene.index > 0)) {
     drawHighlightPill(ctx, scene.highlightText, localTimeSec);
+  }
+
+  // 5b. Mid-video Like micro-CTA nudge (captures likes before ending drop-off)
+  const midSceneIdx = totalScenes ? Math.floor(totalScenes * 0.55) : -1;
+  if (!isThumbnail && midSceneIdx > 1 && scene.index === midSceneIdx) {
+    drawMidLikeNudge(ctx, localTimeSec);
   }
 
   // 6. Hook Banner (first 3.8s or thumbnail)
@@ -1641,7 +1724,7 @@ export function renderFrame(params: RenderContext): void {
     drawProgressBar(ctx, globalTimeSec, totalDurationSec);
   }
 
-  // 7. Short-chunk CapCut-style Subtitles
+  // 7. Short-chunk CapCut-style Karaoke Subtitles
   if (activeSubtitle && !isThumbnail) {
     drawSubtitle(ctx, activeSubtitle, globalTimeSec);
   }
@@ -1665,9 +1748,9 @@ export function renderFrame(params: RenderContext): void {
     ctx.restore();
   }
 
-  // 9. Quick cross-fade black dip at scene start (subtle punchy transition)
-  if (!isThumbnail && scene.index > 0 && localTimeSec < 0.16) {
-    ctx.fillStyle = `rgba(255,255,255,${(1 - localTimeSec / 0.16) * 0.25})`;
+  // 9. Quick punchy flash transition at scene start
+  if (!isThumbnail && scene.index > 0 && localTimeSec < 0.14) {
+    ctx.fillStyle = `rgba(255,255,255,${(1 - localTimeSec / 0.14) * 0.28})`;
     ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
   }
 

@@ -11,6 +11,7 @@ import {
   estimateDurationFromNarration,
   type TopicTemplate,
 } from '../data/topicBank.js';
+import { callGeminiGenerateText } from './geminiClient.js';
 import type {
   BackgroundId,
   CameraMotion,
@@ -98,26 +99,23 @@ export function listIdeas(niche?: NicheId): TopicIdea[] {
   }));
 }
 
+function parseStrictJson(rawText: string): any {
+  const cleaned = rawText
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  return JSON.parse(cleaned);
+}
+
 async function callGeminiJson(prompt: string, apiKey: string): Promise<any> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.9,
-        responseMimeType: 'application/json',
-      },
-    }),
+  const { text, modelUsed } = await callGeminiGenerateText({
+    apiKey,
+    prompt,
+    temperature: 0.9,
+    responseMimeType: 'application/json',
   });
-  if (!res.ok) {
-    throw new Error(`Gemini API error ${res.status}: ${await res.text()}`);
-  }
-  const data: any = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) throw new Error('Gemini returned empty response');
-  return JSON.parse(text);
+  console.log(`[ideaGenerator] Gemini storyboard generated with model: ${modelUsed}`);
+  return parseStrictJson(text);
 }
 
 async function callOpenAiJson(prompt: string, apiKey: string): Promise<any> {
@@ -146,10 +144,15 @@ async function callOpenAiJson(prompt: string, apiKey: string): Promise<any> {
   const data: any = await res.json();
   const text = data?.choices?.[0]?.message?.content;
   if (!text) throw new Error('OpenAI returned empty response');
-  return JSON.parse(text);
+  return parseStrictJson(text);
 }
 
-function buildAiStoryboardPrompt(niche: NicheId, customTopic: string, avoidTitles: string[]): string {
+function buildAiStoryboardPrompt(
+  niche: NicheId,
+  customTopic: string,
+  avoidTitles: string[],
+  performanceHint?: string
+): string {
   const bgList = 'sawah_desa, kolam_bioflok, pos_ronda, halaman_jemur, dapur_nutrisi, warung_umkm, lab_sains, kebun_organik';
   const propList = 'none, ember_ikan, bibit_padi, koin_rp, tanda_tanya, centang_hijau, silang_merah, vitamin, grafik_naik, lampu_ide, papan_info';
   const hatList = 'caping, peci, bandana, koki, kacamata, none';
@@ -158,33 +161,41 @@ function buildAiStoryboardPrompt(niche: NicheId, customTopic: string, avoidTitle
   const exprList = 'normal, kaget, senang, curiga, bingung, bangga, marah';
 
   return `
-Buat 1 skenario video animasi vertikal 9:16 berbahasa Indonesia bergaya storytelling viral seperti @nutritoon_id.
+Buat 1 skenario video animasi vertikal 9:16 berbahasa Indonesia bergaya storytelling VIRAL FYP/Shorts (seperti @nutritoon_id / edukasi animasi 1 juta+ views).
 Niche: ${niche}
-Topik/Arahan: ${customTopic || 'Pilih topik baru yang bikin penasaran, bermanfaat, & berpotensi viral di Indonesia'}
-Hindari topik yang sudah dipakai: ${avoidTitles.slice(0, 15).join('; ') || 'tidak ada'}
+Topik/Arahan: ${customTopic || 'Pilih topik baru yang bikin kaget, sangat relevan untuk orang Indonesia sehari-hari, dan punya efek "baru tahu!"'}
+Hindari topik yang sudah dipakai: ${avoidTitles.slice(0, 20).join('; ') || 'tidak ada'}
+${performanceHint ? `DATA PERFORMA CHANNEL: ${performanceHint}` : ''}
 
-PENTING UNTUK MONETISASI:
-- Total kata narasi HARUS antara 160 hingga 185 kata agar durasi audio 65–75 detik (lolos syarat TikTok Creator Rewards >60 detik).
-- Bagi menjadi tepat 10 adegan (scenes).
-- Adegan 1 wajib hook rasa penasaran kuat. Adegan 10 wajib pertanyaan CTA untuk memancing komentar & ajakan follow.
+ATURAN KETAT ALGORITMA VIEWER, LIKE, KOMEN & FOLLOW (WAJIB DIPATUHI):
+1. DURASI SWEET SPOT: Total kata narasi HARUS tepat 152 hingga 170 kata (agar saat dibaca kecepatan +12% durasinya 61–67 detik — lolos syarat TikTok Creator Rewards >60 detik SEKALIGUS sangat padat agar Average Percentage Viewed YouTube Shorts & TikTok tinggi).
+2. 10 ADEGAN DINAMIS (14–18 kata per adegan, TANPA basa-basi pembuka seperti "Halo guys" atau "Pernahkah kamu..."):
+   - Adegan 1 (HOOK 2 DETIK PERTAMA): Langsung lempar fakta kontras / konflik mengejutkan + OPEN LOOP! Contoh: "Jangan kaget! Ternyata..." atau "Banyak orang Indonesia masih salah besar soal..." agar orang berhenti scroll seketika.
+   - Adegan 2–4: Bangun konflik lucu/mengejutkan antara Karakter A & B lalu masuk ke fakta inti yang bikin penasaran.
+   - Adegan 5 (MID-VIDEO RE-HOOK): Sisipkan kalimat penahan retensi seperti "Tapi tunggu dulu, fakta nomor dua ini yang paling bikin melongo!" agar penonton tidak swipe di tengah.
+   - Adegan 6–8: Berikan payoff/trik praktis bernilai tinggi yang bikin penonton ingin LIKE & SIMPAN (SAVE).
+   - Adegan 9: Dampak nyata / hasil mengejutkan + ajakan singkat simpan/bagikan ke keluarga/teman.
+   - Adegan 10 (DEBAT CTA + SUBSCRIBE/FOLLOW): Wajib ajukan pertanyaan pilihan mudah A vs B ("Kalau kamu tim A atau tim B? Tulis di komentar!") + ajakan follow/subscribe untuk episode seru besok.
+3. HOOK TEXT: Maksimal 7 kata HURUF BESAR, kontras tajam, memancing klik & rasa ingin tahu tinggi.
+4. HASHTAGS: Berikan 6–8 hashtag SEO Indonesia campuran (tag niche + #ceritaanimasi + #edukasi + #faktamenarik + #animasiindonesia).
 
 Balas dengan JSON persis seperti struktur ini:
 {
-  "title": "Judul SEO menarik maks 80 karakter",
-  "hookText": "TEKS HOOK HURUF BESAR MAKS 9 KATA",
-  "description": "Deskripsi 2 kalimat memicu penasaran",
-  "hashtags": ["#ceritaanimasi", "#tag2", "#tag3", "#tag4"],
-  "ctaQuestion": "Pertanyaan singkat untuk kolom komentar?",
+  "title": "Judul klik-worthy & SEO Indonesia maks 78 karakter (tanpa #Shorts)",
+  "hookText": "TEKS HOOK KONTRAS HURUF BESAR MAKS 7 KATA!",
+  "description": "Deskripsi 2 kalimat memicu penasaran + manfaat nonton sampai akhir",
+  "hashtags": ["#ceritaanimasi", "#animasiindonesia", "#edukasi", "#faktamenarik", "#tag5", "#tag6"],
+  "ctaQuestion": "Pertanyaan pilihan mudah A vs B untuk kolom komentar?",
   "charA": { "name": "Nama A", "hat": "satu dari: ${hatList}", "outfit": "satu dari: ${outfitList}", "bodyColor": "#16A34A" },
   "charB": { "name": "Nama B", "hat": "satu dari: ${hatList}", "outfit": "satu dari: ${outfitList}", "bodyColor": "#7C3AED" },
   "scenes": [
     {
-      "narration": "16-20 kata bahasa Indonesia natural storytelling...",
+      "narration": "14-18 kata bahasa Indonesia natural, punchy, storytelling...",
       "background": "satu dari: ${bgList}",
       "timeOfDay": "pagi | siang | sore | malam",
       "cameraMotion": "zoom_in | zoom_out | pan_left | pan_right | static",
       "prop": "satu dari: ${propList}",
-      "highlightText": "OPSIONAL 2-3 KATA HURUF BESAR",
+      "highlightText": "WAJIB DI 6+ ADEGAN: 2-3 KATA HURUF BESAR",
       "sfx": "whoosh | pop | ding | splash",
       "speaker": "a | b | both | narrator",
       "aPose": "satu dari: ${poseList}",
@@ -251,6 +262,7 @@ export async function generateProjectFromIdea(options: {
   topicKey?: string;
   customTopic?: string;
   forceProvider?: 'local' | 'gemini' | 'openai';
+  performanceHint?: string;
 }): Promise<VideoProject> {
   const settings = getSettings();
   const provider = options.forceProvider || settings.textProvider;
@@ -267,7 +279,12 @@ export async function generateProjectFromIdea(options: {
   // 2. If AI provider configured & no locked local topicKey
   if (!chosenTemplate && provider === 'gemini' && settings.geminiApiKey) {
     try {
-      const prompt = buildAiStoryboardPrompt(options.niche, options.customTopic || '', avoidTitles);
+      const prompt = buildAiStoryboardPrompt(
+        options.niche,
+        options.customTopic || '',
+        avoidTitles,
+        options.performanceHint
+      );
       const raw = await callGeminiJson(prompt, settings.geminiApiKey);
       chosenTemplate = sanitizeAiTemplate(raw, options.niche, 'gemini');
     } catch (err) {
@@ -275,7 +292,12 @@ export async function generateProjectFromIdea(options: {
     }
   } else if (!chosenTemplate && provider === 'openai' && settings.openaiApiKey) {
     try {
-      const prompt = buildAiStoryboardPrompt(options.niche, options.customTopic || '', avoidTitles);
+      const prompt = buildAiStoryboardPrompt(
+        options.niche,
+        options.customTopic || '',
+        avoidTitles,
+        options.performanceHint
+      );
       const raw = await callOpenAiJson(prompt, settings.openaiApiKey);
       chosenTemplate = sanitizeAiTemplate(raw, options.niche, 'openai');
     } catch (err) {

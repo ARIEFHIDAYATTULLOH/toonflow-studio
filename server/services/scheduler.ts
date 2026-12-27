@@ -80,7 +80,7 @@ export async function publishProjectToPlatforms(
           );
           continue;
         }
-        const res = await uploadToYouTube(project, videoAbs);
+        const res = await uploadToYouTube(project, videoAbs, undefined, thumbAbs);
         logs.push(
           addPublishLog({
             projectId: project.id,
