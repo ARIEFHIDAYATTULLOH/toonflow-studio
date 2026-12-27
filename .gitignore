@@ -8,3 +8,5 @@ output
 exports
 *.log
 .env
+data/backups/
+data/*.restore-tmp
