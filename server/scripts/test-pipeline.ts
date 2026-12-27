@@ -44,6 +44,20 @@ async function main() {
     topicKey: 'minapadi_ikan_sawah',
     forceProvider: 'local',
   });
+
+  // Keep CI deterministic and fast: exercise the complete render/export path
+  // with two short scenes. Set TOONFLOW_FULL_PIPELINE_TEST=1 for a full-length run.
+  if (process.env.TOONFLOW_FULL_PIPELINE_TEST !== '1') {
+    project.title = 'ToonFlow Render Smoke Test';
+    project.hookText = 'UJI RENDER TOONFLOW';
+    project.scenes = project.scenes.slice(0, 2).map((scene, index) => ({
+      ...scene,
+      narration: index === 0
+        ? 'Ini adalah pengujian render ToonFlow Studio.'
+        : 'Video berhasil dibuat dan siap diperiksa.',
+    }));
+  }
+
   saveProject(project);
   console.log(`[1/4] Draft dibuat: "${project.title}" (${project.scenes.length} adegan)`);
 
