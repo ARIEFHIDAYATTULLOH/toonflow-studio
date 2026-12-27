@@ -353,7 +353,7 @@ app.put('/api/schedule', (req, res) => {
   if (invalid) return res.status(400).json({ error: `Pengaturan jadwal tidak dikenal: ${invalid}` });
   for (const key of ['youtubeTime', 'tiktokTime', 'facebookTime']) {
     const value = incoming[key];
-    if (value !== undefined && (typeof value !== 'string' || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(value))) {
+    if (value !== undefined && (typeof value !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value))) {
       return res.status(400).json({ error: `Format waktu ${key} harus HH:mm.` });
     }
   }
@@ -391,15 +391,18 @@ app.get('/api/affiliates', (_req, res) => {
 
 app.post('/api/affiliates', (req, res) => {
   const body = req.body || {};
-  if (!body.name || !body.url) {
-    return res.status(400).json({ error: 'Nama dan URL affiliate wajib diisi.' });
+  if (typeof body.name !== 'string' || !body.name.trim() || body.name.length > 120 || !isSafeHttpUrl(body.url)) {
+    return res.status(400).json({ error: 'Nama affiliate (maksimal 120 karakter) dan URL HTTP/HTTPS yang valid wajib diisi.' });
+  }
+  if (body.niche !== undefined && !validNiches.has(String(body.niche))) {
+    return res.status(400).json({ error: 'Kategori niche affiliate tidak valid.' });
   }
   const affiliate = saveAffiliate({
-    name: String(body.name),
+    name: body.name.trim(),
     niche: (body.niche || 'pertanian') as NicheId,
-    url: String(body.url),
-    ctaTemplate: String(body.ctaTemplate || 'Cek produk rekomendasi di sini:'),
-    estimatedCommissionRp: Number(body.estimatedCommissionRp) || 5000,
+    url: body.url,
+    ctaTemplate: String(body.ctaTemplate || 'Cek produk rekomendasi di sini:').slice(0, 500),
+    estimatedCommissionRp: Math.max(0, Math.min(1000000000, Number(body.estimatedCommissionRp) || 5000)),
     active: body.active !== false,
   });
   res.status(201).json({ affiliate });
@@ -407,19 +410,25 @@ app.post('/api/affiliates', (req, res) => {
 
 app.put('/api/affiliates/:id', (req, res) => {
   const body = req.body || {};
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(req.params.id || '')) return res.status(400).json({ error: 'ID affiliate tidak valid.' });
+  if (typeof body.name !== 'string' || !body.name.trim() || body.name.length > 120 || !isSafeHttpUrl(body.url)) {
+    return res.status(400).json({ error: 'Nama affiliate (maksimal 120 karakter) dan URL HTTP/HTTPS yang valid wajib diisi.' });
+  }
+  if (body.niche !== undefined && !validNiches.has(String(body.niche))) return res.status(400).json({ error: 'Kategori niche affiliate tidak valid.' });
   const affiliate = saveAffiliate({
     id: req.params.id,
-    name: String(body.name),
+    name: body.name.trim(),
     niche: (body.niche || 'pertanian') as NicheId,
-    url: String(body.url),
-    ctaTemplate: String(body.ctaTemplate || 'Cek produk rekomendasi di sini:'),
-    estimatedCommissionRp: Number(body.estimatedCommissionRp) || 5000,
+    url: body.url,
+    ctaTemplate: String(body.ctaTemplate || 'Cek produk rekomendasi di sini:').slice(0, 500),
+    estimatedCommissionRp: Math.max(0, Math.min(1000000000, Number(body.estimatedCommissionRp) || 5000)),
     active: body.active !== false,
   });
   res.json({ affiliate });
 });
 
 app.delete('/api/affiliates/:id', (req, res) => {
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(req.params.id || '')) return res.status(400).json({ error: 'ID affiliate tidak valid.' });
   res.json({ deleted: deleteAffiliate(req.params.id) });
 });
 
