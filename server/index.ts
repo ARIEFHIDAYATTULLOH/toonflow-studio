@@ -336,6 +336,14 @@ app.put('/api/settings', (req, res) => {
     if (!allowed.has(key) || key.endsWith('Connected') || key.startsWith('has')) continue;
     // Blank secret fields mean "leave unchanged"; credentials are never echoed to the browser.
     if (secretKeys.has(key) && (value === '' || value == null)) continue;
+    const currentValue = (current as unknown as Record<string, unknown>)[key];
+    if (typeof value !== typeof currentValue) continue;
+    if (typeof value === 'string' && value.length > 10000) {
+      return res.status(400).json({ error: `Nilai pengaturan terlalu panjang: ${key}` });
+    }
+    if (typeof value === 'number' && !Number.isFinite(value)) {
+      return res.status(400).json({ error: `Nilai angka tidak valid: ${key}` });
+    }
     body[key] = value;
   }
   const saved = updateSettings(body);
