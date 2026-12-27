@@ -10,3 +10,4 @@ exports
 .env
 data/backups/
 data/*.restore-tmp
+data/.toonflow-secret-key.dpapi
