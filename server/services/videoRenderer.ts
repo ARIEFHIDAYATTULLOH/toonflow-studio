@@ -171,7 +171,11 @@ export async function renderProjectVideo(project: VideoProject): Promise<VideoPr
 
     const ff = spawn('ffmpeg', ffmpegArgs, { stdio: ['pipe', 'ignore', 'pipe'] });
     let ffStderr = '';
-    ff.stderr.on('data', (d) => (ffStderr += d.toString()));
+    ff.stderr.on('data', (d) => {
+      // Keep diagnostics useful without allowing an unusually noisy FFmpeg process
+      // to grow an unbounded in-memory stderr buffer during long renders.
+      ffStderr = (ffStderr + d.toString()).slice(-16_384);
+    });
 
     const ffDone = new Promise<void>((resolve, reject) => {
       ff.on('close', (code) => {
