@@ -12,7 +12,7 @@ import type {
 
 async function jsonReq<T>(url: string, opts?: RequestInit): Promise<T> {
   const res = await fetch(url, {
-    headers: { 'Content-Type': 'application/json', ...(opts?.headers || {}) },
+    headers: { 'Content-Type': 'application/json', ...(import.meta.env.VITE_TOONFLOW_API_TOKEN ? { 'X-API-Token': import.meta.env.VITE_TOONFLOW_API_TOKEN } : {}), ...(opts?.headers || {}) },
     ...opts,
   });
   const data = await res.json().catch(() => ({}));
@@ -48,6 +48,11 @@ export interface DashboardData {
 }
 
 export interface SettingsResponse extends AppSettings {
+  hasGeminiApiKey?: boolean;
+  hasOpenaiApiKey?: boolean;
+  hasElevenlabsApiKey?: boolean;
+  hasYoutubeClientSecret?: boolean;
+  hasTiktokClientSecret?: boolean;
   youtubeConnected?: boolean;
   tiktokConnected?: boolean;
   facebookConnected?: boolean;
