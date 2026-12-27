@@ -79,9 +79,9 @@ async function main(): Promise<void> {
 
   closeDatabase();
   const relativeBackupPath = path.relative(testRoot, backup.filePath);
+  const tsxCli = path.join(originalRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs');
   const restore = spawnSync(process.execPath, [
-    '--import',
-    'tsx',
+    tsxCli,
     restoreScript,
     relativeBackupPath,
   ], { cwd: testRoot, encoding: 'utf8', windowsHide: true });
