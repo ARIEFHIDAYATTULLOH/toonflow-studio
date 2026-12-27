@@ -77,6 +77,8 @@ function main(): void {
     assertHealthy(safetyPath);
   }
 
+  let originalMoved = false;
+  let newDatabasePromoted = false;
   try {
     fs.copyFileSync(backupPath, tempPath);
     // Validate the exact file that will be promoted, not just the source.
@@ -86,15 +88,19 @@ function main(): void {
       throw new Error(`Ditemukan file pemulihan lama: ${oldPath}. Periksa secara manual sebelum melanjutkan.`);
     }
 
-    if (hadCurrentDatabase) fs.renameSync(DB_PATH, oldPath);
+    if (hadCurrentDatabase) {
+      fs.renameSync(DB_PATH, oldPath);
+      originalMoved = true;
+    }
     fs.renameSync(tempPath, DB_PATH);
+    newDatabasePromoted = true;
 
     // Keep the previous database until the promoted database passes integrity_check.
     assertHealthy(DB_PATH);
   } catch (error) {
     try {
-      if (fs.existsSync(DB_PATH)) fs.rmSync(DB_PATH, { force: true });
-      if (hadCurrentDatabase && fs.existsSync(oldPath)) fs.renameSync(oldPath, DB_PATH);
+      if (newDatabasePromoted && fs.existsSync(DB_PATH)) fs.rmSync(DB_PATH, { force: true });
+      if (originalMoved && fs.existsSync(oldPath)) fs.renameSync(oldPath, DB_PATH);
     } catch (rollbackError) {
       throw new Error(
         `Restore gagal dan rollback otomatis juga gagal. Database lama mungkin masih tersedia di ${oldPath}. ${String(rollbackError)}`,
