@@ -279,7 +279,6 @@ const ENCRYPTED_SETTING_KEYS: ReadonlySet<string> = new Set([
   'geminiApiKey', 'openaiApiKey', 'elevenlabsApiKey',
   'youtubeClientSecret', 'youtubeAccessToken', 'youtubeRefreshToken',
   'tiktokClientSecret', 'tiktokAccessToken', 'tiktokRefreshToken',
-  'facebookPageAccessToken',
 ]);
 
 const TRIM_SETTING_KEYS: ReadonlySet<string> = new Set([
