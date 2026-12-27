@@ -99,8 +99,11 @@ async function getValidTikTokToken(): Promise<string> {
       });
       return data.access_token;
     }
-  } catch {
-    // keep existing token
+    console.warn(
+      `[tiktok] Refresh token gagal (HTTP ${res.status}): ${data?.error || 'unknown'} — ${data?.error_description || 'periksa TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET, dan TIKTOK_REFRESH_TOKEN'}`
+    );
+  } catch (err) {
+    console.warn(`[tiktok] Refresh token network error: ${(err as Error).message}`);
   }
   return settings.tiktokAccessToken;
 }
