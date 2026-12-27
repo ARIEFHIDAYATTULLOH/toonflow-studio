@@ -20,6 +20,7 @@ import { exportProjectBundle } from './uploaders/exportBundle.js';
 
 let activeTasks: ScheduledTask[] = [];
 let autopilotBusy = false;
+const activePublishes = new Set<string>();
 
 export function isAutopilotBusy(): boolean {
   return autopilotBusy;
@@ -52,6 +53,18 @@ export async function publishProjectToPlatforms(
   const settings = getSettings();
 
   for (const platform of platforms) {
+    const lockKey = `${project.id}:${platform}`;
+    if (activePublishes.has(lockKey)) {
+      logs.push(addPublishLog({
+        projectId: project.id,
+        projectTitle: project.title,
+        platform,
+        status: 'queued',
+        message: 'Publikasi untuk proyek dan platform ini sedang berjalan. Permintaan duplikat dilewati.',
+      }));
+      continue;
+    }
+    activePublishes.add(lockKey);
     try {
       if (platform === 'export') {
         const res = exportProjectBundle(project, videoAbs, thumbAbs);
@@ -154,6 +167,8 @@ export async function publishProjectToPlatforms(
           message: (err as Error).message,
         })
       );
+    } finally {
+      activePublishes.delete(lockKey);
     }
   }
 
