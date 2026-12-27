@@ -17,7 +17,7 @@ function powershellExecutable(): string {
 }
 
 function powerShellFailure(result: ReturnType<typeof spawnSync>): string {
-  return result.error?.message || result.stderr?.trim() || `exit code ${result.status ?? 'unknown'}`;
+  return result.error?.message || String(result.stderr ?? '').trim() || `exit code ${result.status ?? 'unknown'}`;
 }
 
 function protectWithWindowsDpapi(plainKey: string): string {
@@ -36,7 +36,7 @@ function protectWithWindowsDpapi(plainKey: string): string {
 
 function unprotectWithWindowsDpapi(protectedKey: string): string {
   const script = "$ErrorActionPreference='Stop'; $encoded=[Console]::In.ReadToEnd().Trim(); $secure=ConvertTo-SecureString -String $encoded; $ptr=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure); try { [Console]::Out.Write([Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }";
-  const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+  const result = spawnSync(powershellExecutable(), ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], {
     input: protectedKey,
     encoding: 'utf8',
     windowsHide: true,
