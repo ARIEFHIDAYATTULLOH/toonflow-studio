@@ -70,7 +70,7 @@ export async function exchangeYoutubeCode(code: string, state: string): Promise<
   return { channelTitle };
 }
 
-export async function getValidYoutubeAccessToken(): Promise<string> {
+async function refreshYoutubeTokenOnce(): Promise<string> {
   const settings = getSettings();
   if (!settings.youtubeRefreshToken && !settings.youtubeAccessToken) {
     throw new Error('YouTube belum terhubung. Buka Koneksi & Pengaturan untuk OAuth2.');
@@ -116,6 +116,16 @@ export async function getValidYoutubeAccessToken(): Promise<string> {
     }
     throw err;
   }
+}
+
+let pendingYoutubeToken: Promise<string> | null = null;
+export function getValidYoutubeAccessToken(): Promise<string> {
+  if (!pendingYoutubeToken) {
+    pendingYoutubeToken = refreshYoutubeTokenOnce().finally(() => {
+      pendingYoutubeToken = null;
+    });
+  }
+  return pendingYoutubeToken;
 }
 
 export async function uploadToYouTube(
