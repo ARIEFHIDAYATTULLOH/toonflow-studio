@@ -40,8 +40,6 @@ export interface DashboardData {
     tiktok: boolean;
     tiktokUsername?: string;
     tiktokPostMode?: string;
-    facebook: boolean;
-    facebookPageName?: string;
   };
   recentProjects: VideoProject[];
   recentLogs: PublishLog[];
@@ -61,7 +59,6 @@ export interface SettingsResponse extends AppSettings {
   hasTiktokClientSecret?: boolean;
   youtubeConnected?: boolean;
   tiktokConnected?: boolean;
-  facebookConnected?: boolean;
 }
 
 export const api = {
@@ -131,11 +128,6 @@ export const api = {
     }),
   getYoutubeAuthUrl: () => jsonReq<{ url: string }>('/api/auth/youtube/url'),
   getTikTokAuthUrl: () => jsonReq<{ url: string }>('/api/auth/tiktok/url'),
-  testFacebook: (pageId: string, pageAccessToken: string) =>
-    jsonReq<{ connected: boolean; name: string; followers?: number }>('/api/auth/facebook/test', {
-      method: 'POST',
-      body: JSON.stringify({ pageId, pageAccessToken }),
-    }),
   createWindowsAutostartScripts: () =>
     jsonReq<{ saved: boolean; batPath: string; ps1Path: string }>('/api/scripts/windows-autostart'),
   runAutoReplyComments: (dryRun = false) =>
