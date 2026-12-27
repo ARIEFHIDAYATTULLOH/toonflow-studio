@@ -21,7 +21,7 @@ function powerShellFailure(result: ReturnType<typeof spawnSync>): string {
 }
 
 function protectWithWindowsDpapi(plainKey: string): string {
-  const script = "$ErrorActionPreference='Stop'; $plain=[Console]::In.ReadToEnd().Trim(); $secure=ConvertTo-SecureString -String $plain -AsPlainText -Force; [Console]::Out.Write((ConvertFrom-SecureString -SecureString $secure))";
+  const script = "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Security; $plain=[Console]::In.ReadToEnd().Trim(); $bytes=[Convert]::FromBase64String($plain); $protected=[System.Security.Cryptography.ProtectedData]::Protect($bytes, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser); [Console]::Out.Write([Convert]::ToBase64String($protected))";
   const result = spawnSync(powershellExecutable(), ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], {
     input: plainKey,
     encoding: 'utf8',
@@ -35,7 +35,7 @@ function protectWithWindowsDpapi(plainKey: string): string {
 }
 
 function unprotectWithWindowsDpapi(protectedKey: string): string {
-  const script = "$ErrorActionPreference='Stop'; $encoded=[Console]::In.ReadToEnd().Trim(); $secure=ConvertTo-SecureString -String $encoded; $ptr=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure); try { [Console]::Out.Write([Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }";
+  const script = "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Security; $encoded=[Console]::In.ReadToEnd().Trim(); $protected=[Convert]::FromBase64String($encoded); $plain=[System.Security.Cryptography.ProtectedData]::Unprotect($protected, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser); [Console]::Out.Write([Convert]::ToBase64String($plain))";
   const result = spawnSync(powershellExecutable(), ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], {
     input: protectedKey,
     encoding: 'utf8',
