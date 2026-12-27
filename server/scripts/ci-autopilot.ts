@@ -64,8 +64,6 @@ function hydrateEnvSettings(): void {
   if (env.TIKTOK_ACCESS_TOKEN) patch.tiktokAccessToken = env.TIKTOK_ACCESS_TOKEN;
   if (env.TIKTOK_REFRESH_TOKEN) patch.tiktokRefreshToken = env.TIKTOK_REFRESH_TOKEN;
   if (env.TIKTOK_POST_MODE) patch.tiktokPostMode = env.TIKTOK_POST_MODE as AppSettings['tiktokPostMode'];
-  if (env.FACEBOOK_PAGE_ID) patch.facebookPageId = env.FACEBOOK_PAGE_ID;
-  if (env.FACEBOOK_PAGE_ACCESS_TOKEN) patch.facebookPageAccessToken = env.FACEBOOK_PAGE_ACCESS_TOKEN;
 
   if (Object.keys(patch).length > 0) {
     updateSettings(patch);
