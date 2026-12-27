@@ -387,8 +387,9 @@ export function saveProject(p: VideoProject): VideoProject {
 
 export function deleteProject(id: string): boolean {
   const res = db.prepare('DELETE FROM projects WHERE id = ?').run(id);
-  const outDir = path.join(OUTPUT_DIR, id);
-  if (fs.existsSync(outDir)) {
+  const outDir = path.resolve(OUTPUT_DIR, id);
+  const outputRoot = path.resolve(OUTPUT_DIR) + path.sep;
+  if (outDir.startsWith(outputRoot) && fs.existsSync(outDir)) {
     fs.rmSync(outDir, { recursive: true, force: true });
   }
   return Number(res.changes) > 0;
