@@ -229,6 +229,7 @@ async function synthesizeOpenAiTts(text: string, outMp3Path: string, apiKey: str
       input: text,
       response_format: 'mp3',
     }),
+    signal: AbortSignal.timeout(45_000),
   });
   if (!res.ok) throw new Error(`OpenAI TTS error ${res.status}: ${await res.text()}`);
   const buf = Buffer.from(await res.arrayBuffer());
@@ -252,6 +253,7 @@ async function synthesizeElevenLabsTts(
       model_id: 'eleven_multilingual_v2',
       voice_settings: { stability: 0.45, similarity_boost: 0.78 },
     }),
+    signal: AbortSignal.timeout(45_000),
   });
   if (!res.ok) throw new Error(`ElevenLabs TTS error ${res.status}: ${await res.text()}`);
   const buf = Buffer.from(await res.arrayBuffer());
