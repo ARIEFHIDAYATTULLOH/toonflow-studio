@@ -72,6 +72,62 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '2mb' }));
 
+const allowedHosts = new Set([
+  ...Array.from(allowedOrigins).flatMap((origin) => {
+    try { return [new URL(origin).host.toLowerCase()]; } catch { return []; }
+  }),
+  `localhost:${PORT}`,
+  `127.0.0.1:${PORT}`,
+  `[::1]:${PORT}`,
+]);
+
+// Reject DNS-rebinding Host headers and browser cross-site requests to the local control API.
+// OAuth provider callbacks are top-level navigations and are exempt from Fetch Metadata checks.
+app.use((req, res, next) => {
+  const host = (req.get('host') || '').toLowerCase();
+  if (!allowedHosts.has(host)) {
+    return res.status(421).json({ error: 'Host tidak diizinkan.' });
+  }
+  const origin = req.get('origin');
+  if (origin && !allowedOrigins.has(origin)) {
+    return res.status(403).json({ error: 'Origin tidak diizinkan.' });
+  }
+  const isOAuthCallback = req.path === '/api/auth/youtube/callback' || req.path === '/api/auth/tiktok/callback';
+  if (!isOAuthCallback && req.get('sec-fetch-site') === 'cross-site') {
+    return res.status(403).json({ error: 'Permintaan lintas situs ditolak.' });
+  }
+  next();
+});
+
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+function rateLimit(maxRequests: number, windowMs: number) {
+  return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const now = Date.now();
+    const key = `${req.ip || 'local'}:${req.path}`;
+    const bucket = rateBuckets.get(key);
+    if (!bucket || bucket.resetAt <= now) {
+      rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+      if (rateBuckets.size > 2000) {
+        for (const [entry, value] of rateBuckets) if (value.resetAt <= now) rateBuckets.delete(entry);
+      }
+      return next();
+    }
+    if (bucket.count >= maxRequests) {
+      res.setHeader('Retry-After', String(Math.ceil((bucket.resetAt - now) / 1000)));
+      return res.status(429).json({ error: 'Terlalu banyak permintaan. Coba lagi beberapa saat.' });
+    }
+    bucket.count += 1;
+    next();
+  };
+}
+
+function validProjectId(req: express.Request, res: express.Response, next: express.NextFunction) {
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(req.params.id || '')) {
+    return res.status(400).json({ error: 'ID proyek tidak valid.' });
+  }
+  next();
+}
+
 // Static media serving with Range request support for smooth HTML5 video scrubbing
 app.use('/media/output', express.static(OUTPUT_DIR));
 app.use('/media/exports', express.static(EXPORTS_DIR));
@@ -153,7 +209,7 @@ app.get('/api/projects', (_req, res) => {
   res.json({ projects: listProjects() });
 });
 
-app.get('/api/projects/:id', (req, res) => {
+app.get('/api/projects/:id', validProjectId, (req, res) => {
   const p = getProject(req.params.id);
   if (!p) return res.status(404).json({ error: 'Project tidak ditemukan' });
   res.json({ project: p });
@@ -175,7 +231,7 @@ app.post('/api/projects', async (req, res) => {
   }
 });
 
-app.put('/api/projects/:id', (req, res) => {
+app.put('/api/projects/:id', validProjectId, (req, res) => {
   const existing = getProject(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Project tidak ditemukan' });
   const incoming = req.body as Partial<VideoProject>;
@@ -194,13 +250,13 @@ app.put('/api/projects/:id', (req, res) => {
   res.json({ project: merged });
 });
 
-app.delete('/api/projects/:id', (req, res) => {
+app.delete('/api/projects/:id', validProjectId, (req, res) => {
   const ok = deleteProject(req.params.id);
   res.json({ deleted: ok });
 });
 
 // Render video
-app.post('/api/projects/:id/render', async (req, res) => {
+app.post('/api/projects/:id/render', validProjectId, rateLimit(3, 5 * 60 * 1000), async (req, res) => {
   const project = getProject(req.params.id);
   if (!project) return res.status(404).json({ error: 'Project tidak ditemukan' });
   if (project.status === 'rendering') {
@@ -215,12 +271,12 @@ app.post('/api/projects/:id/render', async (req, res) => {
   res.json({ started: true, projectId: project.id });
 });
 
-app.get('/api/projects/:id/progress', (req, res) => {
+app.get('/api/projects/:id/progress', validProjectId, (req, res) => {
   res.json({ progress: getRenderProgress(req.params.id) });
 });
 
 // Publish / Export
-app.post('/api/projects/:id/publish', async (req, res) => {
+app.post('/api/projects/:id/publish', validProjectId, rateLimit(5, 10 * 60 * 1000), async (req, res) => {
   const project = getProject(req.params.id);
   if (!project) return res.status(404).json({ error: 'Project tidak ditemukan' });
   if (!project.videoPath) {
@@ -238,7 +294,7 @@ app.post('/api/projects/:id/publish', async (req, res) => {
 });
 
 // Autopilot one-click trigger
-app.post('/api/autopilot/run-now', async (req, res) => {
+app.post('/api/autopilot/run-now', rateLimit(2, 30 * 60 * 1000), async (req, res) => {
   if (isAutopilotBusy()) {
     return res.status(409).json({ error: 'Autopilot sedang memproduksi video lain.' });
   }
@@ -256,7 +312,37 @@ app.get('/api/schedule', (_req, res) => {
 });
 
 app.put('/api/schedule', (req, res) => {
-  const schedule = updateSchedule(req.body || {});
+  const incoming = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+    ? req.body as Record<string, unknown>
+    : {};
+  const allowed = new Set(['enabled', 'youtubeTime', 'tiktokTime', 'facebookTime', 'timezone', 'videosPerDay', 'nicheRotation', 'autoPublishPlatforms']);
+  const invalid = Object.keys(incoming).find((key) => !allowed.has(key));
+  if (invalid) return res.status(400).json({ error: `Pengaturan jadwal tidak dikenal: ${invalid}` });
+  for (const key of ['youtubeTime', 'tiktokTime', 'facebookTime']) {
+    const value = incoming[key];
+    if (value !== undefined && (typeof value !== 'string' || !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(value))) {
+      return res.status(400).json({ error: `Format waktu ${key} harus HH:mm.` });
+    }
+  }
+  if (incoming.enabled !== undefined && typeof incoming.enabled !== 'boolean') {
+    return res.status(400).json({ error: 'Status jadwal tidak valid.' });
+  }
+  if (incoming.timezone !== undefined) {
+    if (typeof incoming.timezone !== 'string' || incoming.timezone.length > 80) return res.status(400).json({ error: 'Zona waktu tidak valid.' });
+    try { new Intl.DateTimeFormat('en-US', { timeZone: incoming.timezone }); }
+    catch { return res.status(400).json({ error: 'Zona waktu tidak dikenali.' }); }
+  }
+  if (incoming.videosPerDay !== undefined && (!Number.isInteger(incoming.videosPerDay) || Number(incoming.videosPerDay) < 1 || Number(incoming.videosPerDay) > 10)) {
+    return res.status(400).json({ error: 'Jumlah video per hari harus antara 1 sampai 10.' });
+  }
+  if (incoming.nicheRotation !== undefined && (!Array.isArray(incoming.nicheRotation) || incoming.nicheRotation.length !== 7 || incoming.nicheRotation.some((v) => typeof v !== 'string'))) {
+    return res.status(400).json({ error: 'Rotasi niche harus berisi tujuh pilihan.' });
+  }
+  const platforms = ['youtube', 'tiktok', 'facebook', 'export'];
+  if (incoming.autoPublishPlatforms !== undefined && (!Array.isArray(incoming.autoPublishPlatforms) || incoming.autoPublishPlatforms.some((v) => !platforms.includes(String(v))))) {
+    return res.status(400).json({ error: 'Daftar platform publikasi tidak valid.' });
+  }
+  const schedule = updateSchedule(incoming);
   reloadScheduler();
   res.json({ schedule });
 });
@@ -341,7 +427,7 @@ app.put('/api/settings', (req, res) => {
 });
 
 // OAuth2 endpoints
-app.get('/api/auth/youtube/url', (_req, res) => {
+app.get('/api/auth/youtube/url', rateLimit(10, 10 * 60 * 1000), (_req, res) => {
   const s = getSettings();
   if (!s.youtubeClientId || !s.youtubeClientSecret) {
     return res.status(400).json({ error: 'Isi YouTube Client ID & Client Secret terlebih dahulu.' });
@@ -366,7 +452,7 @@ app.get('/api/auth/youtube/callback', async (req, res) => {
   }
 });
 
-app.get('/api/auth/tiktok/url', (_req, res) => {
+app.get('/api/auth/tiktok/url', rateLimit(10, 10 * 60 * 1000), (_req, res) => {
   const s = getSettings();
   if (!s.tiktokClientKey || !s.tiktokClientSecret) {
     return res.status(400).json({ error: 'Isi TikTok Client Key & Client Secret terlebih dahulu.' });
@@ -386,12 +472,12 @@ app.get('/api/auth/tiktok/callback', async (req, res) => {
     </body></html>`);
   } catch (err) {
     res.status(500).send(`<html><body style="font-family:sans-serif;background:#0f172a;color:#f87171;padding:40px;">
-      <h2>Gagal Menghubungkan TikTok</h2><pre>${(err as Error).message}</pre>
+      <h2>Gagal Menghubungkan TikTok</h2><pre>${escapeHtml((err as Error).message)}</pre>
     </body></html>`);
   }
 });
 
-app.post('/api/auth/facebook/test', async (req, res) => {
+app.post('/api/auth/facebook/test', rateLimit(10, 10 * 60 * 1000), async (req, res) => {
   try {
     const { pageId, pageAccessToken } = req.body || {};
     if (!pageId || !pageAccessToken) {
@@ -405,7 +491,7 @@ app.post('/api/auth/facebook/test', async (req, res) => {
 });
 
 // AI Auto-Reply Comments
-app.post('/api/comments/auto-reply', async (req, res) => {
+app.post('/api/comments/auto-reply', rateLimit(3, 10 * 60 * 1000), async (req, res) => {
   try {
     const dryRun = Boolean(req.body?.dryRun);
     const repliedIds = new Set<string>();
