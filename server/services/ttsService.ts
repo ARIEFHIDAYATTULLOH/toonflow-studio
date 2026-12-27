@@ -100,13 +100,16 @@ async function synthesizeEdgeTtsOnce(
     await new Promise<void>((resolve, reject) => {
       const ws = fs.createWriteStream(outMp3Path);
       let settled = false;
+      let timeout: NodeJS.Timeout | undefined;
       const done = (err?: Error) => {
         if (settled) return;
         settled = true;
+        if (timeout) clearTimeout(timeout);
         ws.end();
         if (err) reject(err);
         else resolve();
       };
+      timeout = setTimeout(() => done(new Error('Edge TTS tidak merespons dalam 30 detik.')), 30_000);
       audioStream.pipe(ws);
       audioStream.on('error', (err) => done(err as Error));
       ws.on('finish', () => done());
