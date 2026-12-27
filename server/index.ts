@@ -107,6 +107,10 @@ app.use((req, res, next) => {
   next();
 });
 
+// Static media serving with Range request support for smooth HTML5 video scrubbing
+app.use('/media/output', express.static(OUTPUT_DIR));
+app.use('/media/exports', express.static(EXPORTS_DIR));
+
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 function rateLimit(maxRequests: number, windowMs: number) {
   return (req: express.Request, res: express.Response, next: express.NextFunction) => {
@@ -152,10 +156,6 @@ function isSafeHttpUrl(value: unknown): value is string {
     return false;
   }
 }
-
-// Static media serving with Range request support for smooth HTML5 video scrubbing
-app.use('/media/output', express.static(OUTPUT_DIR));
-app.use('/media/exports', express.static(EXPORTS_DIR));
 
 function maskSettings(s: ReturnType<typeof getSettings>) {
   const secretKeys = [
