@@ -2,17 +2,17 @@
 
 ## Automatic backup
 
-- The application creates a verified SQLite backup every day at **02:15 Asia/Jakarta**.
+- While the ToonFlow server is running, it creates a verified SQLite backup every day at **02:15 Asia/Jakarta**. If the PC is off or the application is closed at that time, the scheduled backup does not run retroactively.
 - Automatic backup is independent of the video autopilot enabled/disabled setting.
 - Backups are stored in `data/backups/`.
-- Automatic backups older than 30 days are removed after a successful new backup.
+- Backup files in this folder older than 30 days are removed after a successful new automatic backup. This includes automatic, manual, and pre-restore snapshots.
 - Each backup is checked with SQLite `PRAGMA integrity_check` before it is kept.
 
 Keep the Windows account and `data/backups/` folder private. A database backup contains application settings and connected-platform credentials, with secret values encrypted at rest. On Windows, the encryption key is protected by DPAPI and remains on the same Windows user profile. Do not upload backups to public storage or commit them to Git.
 
 ## Manual backup
 
-Stop ToonFlow Studio first, then run:
+The **Backup Sekarang** button in Settings can create a backup while ToonFlow is running. For a command-line backup, stop ToonFlow Studio first, then run:
 
 ```powershell
 npm run db:backup
