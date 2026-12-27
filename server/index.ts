@@ -342,7 +342,7 @@ app.put('/api/schedule', (req, res) => {
   if (incoming.autoPublishPlatforms !== undefined && (!Array.isArray(incoming.autoPublishPlatforms) || incoming.autoPublishPlatforms.some((v) => !platforms.includes(String(v))))) {
     return res.status(400).json({ error: 'Daftar platform publikasi tidak valid.' });
   }
-  const schedule = updateSchedule(incoming);
+  const schedule = updateSchedule(incoming as Parameters<typeof updateSchedule>[0]);
   reloadScheduler();
   res.json({ schedule });
 });
