@@ -109,7 +109,7 @@ async function synthesizeEdgeTtsOnce(
         if (err) reject(err);
         else resolve();
       };
-      timeout = setTimeout(() => done(new Error('Edge TTS tidak merespons dalam 30 detik.')), 30_000);
+      timeout = setTimeout(() => done(new Error('Edge TTS tidak merespons dalam 12 detik.')), 12_000);
       audioStream.pipe(ws);
       audioStream.on('error', (err) => done(err as Error));
       ws.on('finish', () => done());
@@ -135,7 +135,7 @@ async function synthesizeEdgeTts(
   rate: string
 ): Promise<void> {
   let lastErr: Error | null = null;
-  for (let attempt = 1; attempt <= 4; attempt++) {
+  for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       await synthesizeEdgeTtsOnce(text, outMp3Path, voice, rate);
       return;
