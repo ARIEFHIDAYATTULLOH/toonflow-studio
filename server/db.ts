@@ -25,6 +25,52 @@ const DB_PATH = path.join(DATA_DIR, 'toonflow.db');
 const db = new DatabaseSync(DB_PATH);
 db.exec('PRAGMA journal_mode = WAL;');
 
+export const BACKUP_DIR = path.join(DATA_DIR, 'backups');
+const BACKUP_RETENTION_DAYS = 30;
+
+/**
+ * Creates a consistent SQLite snapshot after checkpointing the WAL.
+ * The application uses one synchronous SQLite connection on the event loop,
+ * so no application write can interleave between checkpoint and file copy.
+ */
+export function backupDatabase(): { filePath: string; fileName: string } {
+  fs.mkdirSync(BACKUP_DIR, { recursive: true });
+  const checkpoint = db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get() as
+    | { busy?: number; log?: number; checkpointed?: number }
+    | undefined;
+  if (checkpoint?.busy) {
+    throw new Error('Database sedang digunakan proses lain. Backup dibatalkan agar file tidak korup.');
+  }
+
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const fileName = `toonflow-${stamp}.db`;
+  const filePath = path.join(BACKUP_DIR, fileName);
+  fs.copyFileSync(DB_PATH, filePath);
+
+  const verification = new DatabaseSync(filePath, { readOnly: true });
+  try {
+    const result = verification.prepare('PRAGMA integrity_check').get() as { integrity_check?: string } | undefined;
+    if (result?.integrity_check !== 'ok') {
+      fs.rmSync(filePath, { force: true });
+      throw new Error('Verifikasi integritas backup gagal.');
+    }
+  } finally {
+    verification.close();
+  }
+
+  const cutoff = Date.now() - BACKUP_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+  for (const name of fs.readdirSync(BACKUP_DIR)) {
+    if (!/^toonflow-.*\\.db$/.test(name)) continue;
+    const candidate = path.join(BACKUP_DIR, name);
+    try {
+      if (fs.statSync(candidate).mtimeMs < cutoff) fs.rmSync(candidate, { force: true });
+    } catch {
+      // Ignore a backup that was removed by another maintenance process.
+    }
+  }
+  return { filePath, fileName };
+}
+
 db.exec(`
   CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
