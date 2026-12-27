@@ -130,32 +130,6 @@ export async function publishProjectToPlatforms(
             message: res.message,
           })
         );
-      } else if (platform === 'facebook') {
-        if (!settings.facebookPageId || !settings.facebookPageAccessToken) {
-          const bundle = exportProjectBundle(project, videoAbs, thumbAbs);
-          logs.push(
-            addPublishLog({
-              projectId: project.id,
-              projectTitle: project.title,
-              platform: 'facebook',
-              status: 'exported',
-              message: `Facebook Page belum terhubung — disimpan ke folder siap unggah: ${bundle.exportDir}`,
-            })
-          );
-          continue;
-        }
-        const res = await uploadToFacebookReels(project, videoAbs);
-        logs.push(
-          addPublishLog({
-            projectId: project.id,
-            projectTitle: project.title,
-            platform: 'facebook',
-            status: 'success',
-            remoteId: res.remoteId,
-            remoteUrl: res.remoteUrl,
-            message: res.message,
-          })
-        );
       }
     } catch (err) {
       logs.push(
