@@ -109,6 +109,6 @@ try {
   await main();
 } finally {
   process.chdir(originalRoot);
-  fs.rmSync(testRoot, { recursive: true, force: true });
-  fs.rmSync(migrationRoot, { recursive: true, force: true });
+  fs.rmSync(testRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  fs.rmSync(migrationRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
