@@ -175,12 +175,14 @@ export interface AppSettings {
   youtubeRedirectUri: string;
   youtubeAccessToken: string;
   youtubeRefreshToken: string;
+  youtubeAccessTokenExpiresAt: number;
   youtubeChannelTitle: string;
   tiktokClientKey: string;
   tiktokClientSecret: string;
   tiktokRedirectUri: string;
   tiktokAccessToken: string;
   tiktokRefreshToken: string;
+  tiktokAccessTokenExpiresAt: number;
   tiktokPostMode: 'DIRECT_POST' | 'DIRECT_POST_PRIVATE' | 'INBOX_DRAFT';
   tiktokUsername: string;
   facebookPageId: string;
