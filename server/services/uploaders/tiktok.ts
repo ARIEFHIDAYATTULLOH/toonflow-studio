@@ -81,7 +81,7 @@ export async function exchangeTikTokCode(code: string, state: string): Promise<{
   return { username };
 }
 
-async function getValidTikTokToken(): Promise<string> {
+async function refreshTikTokTokenOnce(): Promise<string> {
   const settings = getSettings();
   if (!settings.tiktokAccessToken && !settings.tiktokRefreshToken) {
     throw new Error('TikTok belum terhubung. Buka Koneksi & Pengaturan untuk login TikTok API.');
@@ -131,6 +131,16 @@ async function getValidTikTokToken(): Promise<string> {
     }
     throw err;
   }
+}
+
+let pendingTikTokToken: Promise<string> | null = null;
+function getValidTikTokToken(): Promise<string> {
+  if (!pendingTikTokToken) {
+    pendingTikTokToken = refreshTikTokTokenOnce().finally(() => {
+      pendingTikTokToken = null;
+    });
+  }
+  return pendingTikTokToken;
 }
 
 export async function uploadToTikTok(
