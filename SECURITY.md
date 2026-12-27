@@ -4,6 +4,8 @@
 - The application binds to `127.0.0.1` by default and now rejects non-loopback `HOST` values.
 - Do not expose port `3456` directly to the internet or your LAN. Remote access requires a separately reviewed authenticated reverse-proxy design, including protected media delivery.
 - CORS is restricted to configured origins and the local Vite/production origins.
+- The request gate checks the Host header and browser Origin/Fetch Metadata to reduce DNS-rebinding and cross-site request risks. OAuth provider callback navigations are explicitly exempted from the Fetch Metadata check.
+- Expensive render, publish, autopilot, OAuth-start, Facebook test, and comment-reply endpoints have in-memory rate limits.
 
 ## Secrets
 - Settings responses deliberately redact API keys, OAuth client secrets, access tokens, refresh tokens, and Facebook page tokens.
