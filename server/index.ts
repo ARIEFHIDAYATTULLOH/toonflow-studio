@@ -33,7 +33,6 @@ import {
 } from './services/scheduler.js';
 import { buildYoutubeAuthUrl, exchangeYoutubeCode } from './services/uploaders/youtube.js';
 import { buildTikTokAuthUrl, exchangeTikTokCode } from './services/uploaders/tiktok.js';
-import { testFacebookPageConnection } from './services/uploaders/facebook.js';
 import {
   autoReplyTikTokBusinessComments,
   autoReplyYouTubeComments,
@@ -143,7 +142,7 @@ function validProjectId(req: express.Request, res: express.Response, next: expre
 }
 
 const validNiches = new Set(['pertanian', 'kesehatan', 'keuangan', 'fakta_unik']);
-const validPlatforms = new Set(['youtube', 'tiktok', 'facebook', 'export']);
+const validPlatforms = new Set(['youtube', 'tiktok', 'export']);
 function isSafeHttpUrl(value: unknown): value is string {
   if (typeof value !== 'string' || value.length > 2048) return false;
   try {
@@ -163,7 +162,6 @@ function maskSettings(s: ReturnType<typeof getSettings>) {
     'geminiApiKey', 'openaiApiKey', 'elevenlabsApiKey',
     'youtubeClientSecret', 'youtubeAccessToken', 'youtubeRefreshToken',
     'tiktokClientSecret', 'tiktokAccessToken', 'tiktokRefreshToken',
-    'facebookPageAccessToken',
   ] as const;
   const safe = { ...s } as Record<string, unknown>;
   for (const key of secretKeys) {
@@ -174,7 +172,6 @@ function maskSettings(s: ReturnType<typeof getSettings>) {
     ...safe,
     youtubeConnected: Boolean(s.youtubeAccessToken || s.youtubeRefreshToken),
     tiktokConnected: Boolean(s.tiktokAccessToken || s.tiktokRefreshToken),
-    facebookConnected: Boolean(s.facebookPageId && s.facebookPageAccessToken),
   };
 }
 
@@ -216,8 +213,6 @@ app.get('/api/dashboard', (_req, res) => {
       tiktok: Boolean(settings.tiktokAccessToken || settings.tiktokRefreshToken),
       tiktokUsername: settings.tiktokUsername,
       tiktokPostMode: settings.tiktokPostMode,
-      facebook: Boolean(settings.facebookPageId && settings.facebookPageAccessToken),
-      facebookPageName: settings.facebookPageName,
     },
     recentProjects: projects.slice(0, 8),
     recentLogs: logs.slice(0, 12),
@@ -362,10 +357,10 @@ app.put('/api/schedule', (req, res) => {
   const incoming = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
     ? req.body as Record<string, unknown>
     : {};
-  const allowed = new Set(['enabled', 'youtubeTime', 'tiktokTime', 'facebookTime', 'timezone', 'videosPerDay', 'nicheRotation', 'autoPublishPlatforms']);
+  const allowed = new Set(['enabled', 'youtubeTime', 'tiktokTime', 'timezone', 'videosPerDay', 'nicheRotation', 'autoPublishPlatforms']);
   const invalid = Object.keys(incoming).find((key) => !allowed.has(key));
   if (invalid) return res.status(400).json({ error: `Pengaturan jadwal tidak dikenal: ${invalid}` });
-  for (const key of ['youtubeTime', 'tiktokTime', 'facebookTime']) {
+  for (const key of ['youtubeTime', 'tiktokTime']) {
     const value = incoming[key];
     if (value !== undefined && (typeof value !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value))) {
       return res.status(400).json({ error: `Format waktu ${key} harus HH:mm.` });
@@ -385,7 +380,7 @@ app.put('/api/schedule', (req, res) => {
   if (incoming.nicheRotation !== undefined && (!Array.isArray(incoming.nicheRotation) || incoming.nicheRotation.length !== 7 || incoming.nicheRotation.some((v) => !validNiches.has(String(v))))) {
     return res.status(400).json({ error: 'Rotasi niche harus berisi tujuh pilihan.' });
   }
-  const platforms = ['youtube', 'tiktok', 'facebook', 'export'];
+  const platforms = ['youtube', 'tiktok', 'export'];
   if (incoming.autoPublishPlatforms !== undefined && (!Array.isArray(incoming.autoPublishPlatforms) || incoming.autoPublishPlatforms.some((v) => !platforms.includes(String(v))))) {
     return res.status(400).json({ error: 'Daftar platform publikasi tidak valid.' });
   }
@@ -493,7 +488,6 @@ app.put('/api/settings', (req, res) => {
     'geminiApiKey', 'openaiApiKey', 'elevenlabsApiKey',
     'youtubeClientSecret', 'youtubeAccessToken', 'youtubeRefreshToken',
     'tiktokClientSecret', 'tiktokAccessToken', 'tiktokRefreshToken',
-    'facebookPageAccessToken',
   ]);
   const body: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(incoming)) {
