@@ -128,6 +128,18 @@ function validProjectId(req: express.Request, res: express.Response, next: expre
   next();
 }
 
+const validNiches = new Set(['pertanian', 'kesehatan', 'keuangan', 'fakta_unik']);
+const validPlatforms = new Set(['youtube', 'tiktok', 'facebook', 'export']);
+function isSafeHttpUrl(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 2048) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
 // Static media serving with Range request support for smooth HTML5 video scrubbing
 app.use('/media/output', express.static(OUTPUT_DIR));
 app.use('/media/exports', express.static(EXPORTS_DIR));
@@ -218,6 +230,13 @@ app.get('/api/projects/:id', validProjectId, (req, res) => {
 app.post('/api/projects', async (req, res) => {
   try {
     const { niche = 'pertanian', topicKey, customTopic, forceProvider } = req.body || {};
+    if (!validNiches.has(String(niche))) return res.status(400).json({ error: 'Kategori niche tidak valid.' });
+    if (customTopic !== undefined && (typeof customTopic !== 'string' || customTopic.length > 300)) {
+      return res.status(400).json({ error: 'Topik khusus maksimal 300 karakter.' });
+    }
+    if (forceProvider !== undefined && !['local', 'gemini', 'openai'].includes(forceProvider)) {
+      return res.status(400).json({ error: 'Provider AI tidak valid.' });
+    }
     const project = await generateProjectFromIdea({
       niche: niche as NicheId,
       topicKey,
@@ -282,9 +301,17 @@ app.post('/api/projects/:id/publish', validProjectId, rateLimit(5, 10 * 60 * 100
   if (!project.videoPath) {
     return res.status(400).json({ error: 'Video belum dirender. Klik Render HD MP4 terlebih dahulu.' });
   }
-  const platforms: PlatformId[] = Array.isArray(req.body?.platforms)
-    ? req.body.platforms
-    : ['export'];
+  const requestedPlatforms = req.body?.platforms;
+  if (requestedPlatforms !== undefined && (
+    !Array.isArray(requestedPlatforms) ||
+    requestedPlatforms.length < 1 ||
+    requestedPlatforms.length > 4 ||
+    requestedPlatforms.some((platform: unknown) => !validPlatforms.has(String(platform))) ||
+    new Set(requestedPlatforms).size !== requestedPlatforms.length
+  )) {
+    return res.status(400).json({ error: 'Daftar platform publikasi tidak valid.' });
+  }
+  const platforms = (requestedPlatforms || ['export']) as PlatformId[];
   try {
     const logs = await publishProjectToPlatforms(project, platforms);
     res.json({ logs, project: getProject(project.id) });
@@ -299,6 +326,12 @@ app.post('/api/autopilot/run-now', rateLimit(2, 30 * 60 * 1000), async (req, res
     return res.status(409).json({ error: 'Autopilot sedang memproduksi video lain.' });
   }
   const niche = req.body?.niche as NicheId | undefined;
+  if (niche !== undefined && !validNiches.has(String(niche))) {
+    return res.status(400).json({ error: 'Kategori niche tidak valid.' });
+  }
+  if (req.body?.publishImmediately !== undefined && typeof req.body.publishImmediately !== 'boolean') {
+    return res.status(400).json({ error: 'Opsi publikasi otomatis tidak valid.' });
+  }
   const publishImmediately = req.body?.publishImmediately !== false;
   res.json({ started: true, message: 'Autopilot dimulai di latar belakang!' });
   runFullAutopilotNow({ niche, publishImmediately }).catch((err) => {
@@ -335,7 +368,7 @@ app.put('/api/schedule', (req, res) => {
   if (incoming.videosPerDay !== undefined && (!Number.isInteger(incoming.videosPerDay) || Number(incoming.videosPerDay) < 1 || Number(incoming.videosPerDay) > 10)) {
     return res.status(400).json({ error: 'Jumlah video per hari harus antara 1 sampai 10.' });
   }
-  if (incoming.nicheRotation !== undefined && (!Array.isArray(incoming.nicheRotation) || incoming.nicheRotation.length !== 7 || incoming.nicheRotation.some((v) => typeof v !== 'string'))) {
+  if (incoming.nicheRotation !== undefined && (!Array.isArray(incoming.nicheRotation) || incoming.nicheRotation.length !== 7 || incoming.nicheRotation.some((v) => !validNiches.has(String(v))))) {
     return res.status(400).json({ error: 'Rotasi niche harus berisi tujuh pilihan.' });
   }
   const platforms = ['youtube', 'tiktok', 'facebook', 'export'];
