@@ -11,7 +11,9 @@
     "start": "tsx server/index.ts",
     "test:pipeline": "tsx server/scripts/test-pipeline.ts",
     "ci:autopilot": "tsx server/scripts/ci-autopilot.ts",
-    "ci:auto-reply": "tsx server/scripts/ci-auto-reply.ts"
+    "ci:auto-reply": "tsx server/scripts/ci-auto-reply.ts",
+    "db:backup": "tsx server/scripts/backup-database.ts",
+    "db:restore": "tsx server/scripts/restore-database.ts"
   },
   "dependencies": {
     "@napi-rs/canvas": "^0.1.68",
