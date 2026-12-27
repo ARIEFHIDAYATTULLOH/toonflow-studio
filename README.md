@@ -63,7 +63,7 @@ npm run test:db
 npm run test:pipeline
 ```
 
-The pipeline test creates a local sample project, renders a video, exports a bundle, checks it with FFprobe, and extracts frames for visual inspection. Run it on the target Windows PC before relying on the renderer.
+The pipeline smoke test creates a two-scene local sample, renders a short video, exports a bundle, checks it with FFprobe, and extracts frames for visual inspection. For a full-length run, set `$env:TOONFLOW_FULL_PIPELINE_TEST='1'` in PowerShell before running `npm run test:pipeline`. Run both on the target Windows PC before relying on the renderer.
 
 ## Security and operations
 
