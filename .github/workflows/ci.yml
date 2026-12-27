@@ -31,3 +31,5 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Build and type-check
         run: npm run build
+      - name: Verify SQLite backup integrity
+        run: npm run test:db
