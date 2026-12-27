@@ -259,6 +259,11 @@ function seedDefaults(): void {
 
 seedDefaults();
 
+export function closeDatabase(): void {
+  db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get();
+  db.close();
+}
+
 const ENCRYPTED_SETTING_KEYS: ReadonlySet<string> = new Set([
   'geminiApiKey', 'openaiApiKey', 'elevenlabsApiKey',
   'youtubeClientSecret', 'youtubeAccessToken', 'youtubeRefreshToken',
