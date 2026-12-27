@@ -1,4 +1,5 @@
 import { getSettings, listAffiliates } from '../db.js';
+import { callGeminiGenerateText } from './geminiClient.js';
 import { getValidYoutubeAccessToken } from './uploaders/youtube.js';
 
 export interface RepliedCommentSummary {
@@ -31,9 +32,9 @@ function buildLocalIndonesianReply(commentText: string, author: string, affiliat
     return `Pertanyaan bagus nih ${cleanAuthor}! Nanti kita bahas lebih detail lagi di video berikutnya ya. Jangan lupa follow/subscribe biar nggak ketinggalan!`;
   }
   if (lower.includes('keren') || lower.includes('bagus') || lower.includes('mantap') || lower.includes('bermanfaat') || lower.includes('suka') || lower.includes('lucu')) {
-    return `Makasih banyak dukungannya ya ${cleanAuthor}! Semoga bermanfaat dan nantikan cerita edukasi seru lainnya tiap hari.`;
+    return `Makasih banyak dukungannya ya ${cleanAuthor}! Besok mau dibikinin cerita edukasi tentang topik apa lagi nih?`;
   }
-  return `Terima kasih sudah komentar ya ${cleanAuthor}! Kalau ada topik seru yang mau dibahas berikutnya, tulis saja di komentar.`;
+  return `Terima kasih sudah komentar ya ${cleanAuthor}! Menurut kamu topik seru apa lagi nih yang wajib kita bahas besok?`;
 }
 
 export async function generateSmartReply(options: {
@@ -59,30 +60,21 @@ Aturan WAJIB:
 - Bahasa Indonesia santai, sopan, hangat seperti kreator asli (maksimal 1–2 kalimat pendek, maks 180 karakter).
 - Jangan menyinggung bahwa kamu adalah AI/bot.
 - Hindari huruf kapital berlebihan atau spam emoji.
-- Jika komentar berupa pujian, ucapkan terima kasih dan ajak tonton video berikutnya.
-- Jika komentar berupa pertanyaan, jawab singkat & akurat jika bisa.
+- Pancing penonton membalas lagi dengan 1 pertanyaan balik yang santai agar interaksi komentar naik!
+- Jika komentar berupa pertanyaan, jawab singkat & akurat lalu ajak subscribe/follow untuk pembahasan lanjutan.
 - Kembalikan HANYA teks balasannya saja tanpa tanda kutip.`;
 
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.7, maxOutputTokens: 120 },
-        }),
-        signal: AbortSignal.timeout(15000),
+      const { text } = await callGeminiGenerateText({
+        apiKey,
+        prompt,
+        temperature: 0.7,
+        maxOutputTokens: 120,
+        timeoutMs: 15000,
       });
-      if (res.ok) {
-        const data: any = await res.json();
-        const text = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '')
-          .replace(/^["']|["']$/g, '')
-          .trim()
-          .slice(0, 260);
-        if (text.length >= 6) return text;
-      }
-    } catch {
-      // fall through to local reply
+      const clean = text.replace(/^["']|["']$/g, '').trim().slice(0, 260);
+      if (clean.length >= 6) return clean;
+    } catch (err) {
+      console.warn('[commentAutoReply] Gemini failed, falling back to local reply:', (err as Error).message);
     }
   }
 

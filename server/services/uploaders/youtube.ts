@@ -85,7 +85,8 @@ export async function getValidYoutubeAccessToken(): Promise<string> {
 export async function uploadToYouTube(
   project: VideoProject,
   videoAbsPath: string,
-  publishAtIso?: string
+  publishAtIso?: string,
+  thumbnailAbsPath?: string
 ): Promise<{ remoteId: string; remoteUrl: string; message: string }> {
   if (!fs.existsSync(videoAbsPath)) {
     throw new Error(`File video tidak ditemukan: ${videoAbsPath}`);
@@ -93,26 +94,42 @@ export async function uploadToYouTube(
   const accessToken = await getValidYoutubeAccessToken();
   const aff = listAffiliates().find((a) => a.id === project.affiliateId && a.active);
 
-  const tags = project.hashtags.map((h) => h.replace(/^#/, '')).filter(Boolean);
+  const tags = [
+    ...new Set([
+      ...project.hashtags.map((h) => h.replace(/^#/, '')).filter(Boolean),
+      'Shorts',
+      'YouTubeShorts',
+      'AnimasiIndonesia',
+      'CeritaAnimasi',
+      'EdukasiIndonesia',
+      'FaktaUnik',
+      'TipsPraktis',
+    ]),
+  ].slice(0, 20);
+
   const titleWithShort = project.title.includes('#Shorts')
     ? project.title.slice(0, 100)
     : `${project.title.slice(0, 91)} #Shorts`;
 
   const descLines = [
+    `🔥 ${project.hookText || project.title}`,
+    '',
     project.description,
     '',
-    project.ctaQuestion,
+    `💬 ${project.ctaQuestion}`,
+    '👍 Jangan lupa LIKE, KOMEN, & SUBSCRIBE biar nggak ketinggalan cerita animasi edukasi seru setiap hari!',
     ...(aff ? ['', `🛒 ${aff.ctaTemplate}`, aff.url] : []),
     '',
-    `${project.hashtags.join(' ')} #Shorts`,
+    `${[...new Set([...project.hashtags, '#Shorts', '#AnimasiIndonesia', '#Edukasi'])].join(' ')}`,
   ];
 
   const metadata = {
     snippet: {
       title: titleWithShort,
       description: descLines.join('\n'),
-      tags: [...tags, 'Shorts', 'AnimasiIndonesia', 'ToonFlow'],
-      categoryId: project.niche === 'fakta_unik' ? '27' : '22',
+      tags,
+      // Category 27 = Education (matches educational Shorts audience far better than People & Blogs)
+      categoryId: '27',
       defaultLanguage: 'id',
       defaultAudioLanguage: 'id',
     },
@@ -160,12 +177,67 @@ export async function uploadToYouTube(
     throw new Error(`YouTube upload gagal (${uploadRes.status}): ${JSON.stringify(data)}`);
   }
 
-  const remoteUrl = `https://youtube.com/shorts/${data.id}`;
+  const videoId: string = data.id;
+  const extras: string[] = [];
+
+  // Best-effort custom thumbnail upload (helps Search/Channel grid CTR)
+  if (thumbnailAbsPath && fs.existsSync(thumbnailAbsPath)) {
+    try {
+      const thumbBuf = fs.readFileSync(thumbnailAbsPath);
+      const tRes = await fetch(
+        `https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${encodeURIComponent(videoId)}&uploadType=media`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'image/png',
+            'Content-Length': String(thumbBuf.length),
+          },
+          body: thumbBuf,
+        }
+      );
+      if (tRes.ok) extras.push('thumbnail HD terpasang');
+    } catch {
+      // non-fatal (unverified channels may not allow custom thumbnails)
+    }
+  }
+
+  // Auto-post engaging first comment to jumpstart algorithm discussion (public videos only)
+  if (!publishAtIso && project.ctaQuestion?.trim()) {
+    try {
+      const commentLines = [
+        `👇 ${project.ctaQuestion.trim()}`,
+        'Tulis jawabanmu di bawah ya! Jangan lupa LIKE & SUBSCRIBE biar besok ketemu cerita seru lagi 🔥',
+        ...(aff ? [`🛒 ${aff.ctaTemplate} ${aff.url}`] : []),
+      ];
+      const cRes = await fetch('https://www.googleapis.com/youtube/v3/commentThreads?part=snippet', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          snippet: {
+            videoId,
+            topLevelComment: {
+              snippet: { textOriginal: commentLines.join('\n') },
+            },
+          },
+        }),
+      });
+      if (cRes.ok) extras.push('komentar pertama otomatis diposting');
+    } catch {
+      // non-fatal
+    }
+  }
+
+  const remoteUrl = `https://youtube.com/shorts/${videoId}`;
+  const extraText = extras.length > 0 ? ` (${extras.join(', ')})` : '';
   return {
-    remoteId: data.id,
+    remoteId: videoId,
     remoteUrl,
     message: publishAtIso
-      ? `Berhasil dijadwalkan di YouTube Shorts (${path.basename(videoAbsPath)})`
-      : `Berhasil tayang di YouTube Shorts!`,
+      ? `Berhasil dijadwalkan di YouTube Shorts (${path.basename(videoAbsPath)})${extraText}`
+      : `Berhasil tayang di YouTube Shorts!${extraText}`,
   };
 }

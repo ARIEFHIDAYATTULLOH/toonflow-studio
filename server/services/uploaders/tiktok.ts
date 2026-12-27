@@ -117,58 +117,98 @@ export async function uploadToTikTok(
   const aff = listAffiliates().find((a) => a.id === project.affiliateId && a.active);
   const videoSize = fs.statSync(videoAbsPath).size;
 
+  const tiktokTags = [
+    ...new Set([
+      ...project.hashtags,
+      '#fyp',
+      '#fypindonesia',
+      '#ceritaanimasi',
+      '#edukasi',
+    ]),
+  ].slice(0, 9);
+
   const caption = [
+    `🔥 ${project.hookText || project.title}`,
     project.description,
-    project.ctaQuestion,
-    ...(aff ? [`Cek rekomendasi produk di link bio! (${aff.name})`] : []),
-    project.hashtags.join(' '),
+    `👇 ${project.ctaQuestion}`,
+    ...(aff ? [`🛒 Cek rekomendasi produk di link bio! (${aff.name})`] : []),
+    tiktokTags.join(' '),
   ]
     .filter(Boolean)
     .join('\n\n')
     .slice(0, 2100);
 
-  const isDirect =
+  let isDirect =
     settings.tiktokPostMode === 'DIRECT_POST' || settings.tiktokPostMode === 'DIRECT_POST_PRIVATE';
   const privacyLevel =
     settings.tiktokPostMode === 'DIRECT_POST' ? 'PUBLIC_TO_EVERYONE' : 'SELF_ONLY';
-  const initEndpoint = isDirect
-    ? 'https://open.tiktokapis.com/v2/post/publish/video/init/'
-    : 'https://open.tiktokapis.com/v2/post/publish/inbox/video/init/';
 
-  const body = isDirect
-    ? {
-        post_info: {
-          title: caption,
-          privacy_level: privacyLevel,
-          disable_duet: false,
-          disable_comment: false,
-          disable_stitch: false,
-        },
-        source_info: {
-          source: 'FILE_UPLOAD',
-          video_size: videoSize,
-          chunk_size: videoSize,
-          total_chunk_count: 1,
-        },
-      }
-    : {
-        source_info: {
-          source: 'FILE_UPLOAD',
-          video_size: videoSize,
-          chunk_size: videoSize,
-          total_chunk_count: 1,
-        },
-      };
+  const makeInitRequest = async (directMode: boolean) => {
+    const endpoint = directMode
+      ? 'https://open.tiktokapis.com/v2/post/publish/video/init/'
+      : 'https://open.tiktokapis.com/v2/post/publish/inbox/video/init/';
+    const body = directMode
+      ? {
+          post_info: {
+            title: caption,
+            privacy_level: privacyLevel,
+            disable_duet: false,
+            disable_comment: false,
+            disable_stitch: false,
+          },
+          source_info: {
+            source: 'FILE_UPLOAD',
+            video_size: videoSize,
+            chunk_size: videoSize,
+            total_chunk_count: 1,
+          },
+        }
+      : {
+          source_info: {
+            source: 'FILE_UPLOAD',
+            video_size: videoSize,
+            chunk_size: videoSize,
+            total_chunk_count: 1,
+          },
+        };
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json; charset=UTF-8',
+      },
+      body: JSON.stringify(body),
+    });
+    const data: any = await res.json();
+    return { res, data };
+  };
 
-  const initRes = await fetch(initEndpoint, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json; charset=UTF-8',
-    },
-    body: JSON.stringify(body),
-  });
-  const initData: any = await initRes.json();
+  let fallbackNote = '';
+  let { res: initRes, data: initData } = await makeInitRequest(isDirect);
+
+  // Automatic graceful fallback to INBOX_DRAFT when unaudited client tries Direct Post on a public account
+  if (isDirect && (!initRes.ok || !initData?.data?.upload_url)) {
+    const errCode = String(initData?.error?.code || '');
+    const errRaw = JSON.stringify(initData);
+    const isUnauditedDirectPost =
+      errCode === 'unaudited_client_can_only_post_to_private_accounts' ||
+      errRaw.includes('unaudited_client_can_only_post_to_private_accounts') ||
+      errCode === 'access_token_invalid_scope' ||
+      initRes.status === 403;
+
+    if (isUnauditedDirectPost) {
+      console.warn(
+        `[tiktok] Direct Post ditolak (${errCode || initRes.status}), otomatis fallback ke INBOX_DRAFT agar video tetap terkirim!`
+      );
+      isDirect = false;
+      fallbackNote =
+        ' (Auto-fallback dari Direct Post karena app TikTok masih menunggu lolos audit Production)';
+      const retry = await makeInitRequest(false);
+      initRes = retry.res;
+      initData = retry.data;
+    }
+  }
+
   if (!initRes.ok || !initData?.data?.upload_url) {
     throw new Error(`TikTok init gagal (${initRes.status}): ${JSON.stringify(initData)}`);
   }
@@ -229,6 +269,6 @@ export async function uploadToTikTok(
     remoteId: publishId,
     message: isDirect
       ? `Berhasil Direct Post [${privacyLevel}] (status: ${finalStatus}, publish_id: ${publishId}).`
-      : `Terkirim ke Inbox Draft TikTok (status: ${finalStatus}, publish_id: ${publishId}). Cek aplikasi TikTok HP → Kotak Masuk → Notifikasi Sistem.`,
+      : `Terkirim ke Inbox Draft TikTok${fallbackNote} (status: ${finalStatus}, publish_id: ${publishId}). Cek aplikasi TikTok HP → Kotak Masuk → Notifikasi Sistem.`,
   };
 }

@@ -16,15 +16,16 @@ Buka https://developers.tiktok.com → Organization `ToonFlow Studio` → App `T
   Personal tool that creates and publishes original Indonesian educational animated short videos to our own TikTok account.
   ```
 - **Terms of Service URL:**
-  `https://github.com/ARIEFHIDAYATTULLOH/toonflow-studio/blob/main/TERMS.md`
+  `https://ariefhidayattulloh.github.io/toonflow-pages/terms.html`
 - **Privacy Policy URL:**
-  `https://github.com/ARIEFHIDAYATTULLOH/toonflow-studio/blob/main/PRIVACY.md`
+  `https://ariefhidayattulloh.github.io/toonflow-pages/privacy.html`
 - **Platforms:** centang **`Desktop`**
-  - **Web/Desktop URL:** `https://github.com/ARIEFHIDAYATTULLOH/toonflow-studio`
+  - **Web/Desktop URL:** `https://ariefhidayattulloh.github.io/toonflow-pages/`
 - **Products:** tambahkan **Login Kit** & **Content Posting API**
   - **Login Kit Redirect URI (Desktop):** `http://localhost:3456/api/auth/tiktok/callback`
   - **Content Posting API:** nyalakan toggle **`Direct Post`**
 - **Scopes:** pastikan ada `user.info.basic`, `video.upload`, dan `video.publish`.
+- **Catatan Penting Selama Menunggu Audit:** Jangan gunakan repo private untuk URL Terms/Privacy karena reviewer TikTok akan terkena 404. Selama audit belum disetujui, aplikasi sekarang otomatis fallback ke `INBOX_DRAFT` agar video tetap masuk ke Inbox TikTok tanpa error 403 (`unaudited_client_can_only_post_to_private_accounts`).
 
 ---
 

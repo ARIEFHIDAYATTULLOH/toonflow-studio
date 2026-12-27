@@ -95,7 +95,7 @@ async function synthesizeEdgeTtsOnce(
   const tts = new MsEdgeTTS();
   try {
     await tts.setMetadata(voice || 'id-ID-ArdiNeural', OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-    const { audioStream } = tts.toStream(text, { rate: rate || '+6%' });
+    const { audioStream } = tts.toStream(text, { rate: rate || '+12%' });
 
     await new Promise<void>((resolve, reject) => {
       const ws = fs.createWriteStream(outMp3Path);
@@ -164,9 +164,24 @@ function splitForGoogleTts(text: string, maxLen = 175): string[] {
   return chunks;
 }
 
+async function applyAtempoMp3(inPath: string, outPath: string, tempo = 1.12): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    const proc = spawn('ffmpeg', [
+      '-y',
+      '-i', inPath,
+      '-filter:a', `atempo=${tempo.toFixed(2)}`,
+      '-c:a', 'libmp3lame',
+      '-b:a', '96k',
+      outPath,
+    ]);
+    proc.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`atempo exit ${code}`))));
+    proc.on('error', reject);
+  });
+}
+
 /**
- * Free Indonesian Google Translate TTS fallback so videos NEVER have silent scenes
- * even when Microsoft Edge TTS temporarily drops a WebSocket connection.
+ * Free Indonesian Google Translate TTS fallback (speed-matched to viral pacing)
+ * so videos NEVER have silent scenes even if Microsoft Edge TTS drops a WebSocket.
  */
 async function synthesizeGoogleTtsFallback(text: string, outMp3Path: string): Promise<void> {
   const chunks = splitForGoogleTts(text, 175);
@@ -188,7 +203,14 @@ async function synthesizeGoogleTtsFallback(text: string, outMp3Path: string): Pr
     }
     buffers.push(buf);
   }
-  fs.writeFileSync(outMp3Path, Buffer.concat(buffers));
+  const rawTmp = `${outMp3Path}.raw.mp3`;
+  fs.writeFileSync(rawTmp, Buffer.concat(buffers));
+  try {
+    await applyAtempoMp3(rawTmp, outMp3Path, 1.12);
+    fs.unlinkSync(rawTmp);
+  } catch {
+    fs.renameSync(rawTmp, outMp3Path);
+  }
 }
 
 async function synthesizeOpenAiTts(text: string, outMp3Path: string, apiKey: string): Promise<void> {
@@ -236,7 +258,7 @@ async function synthesizeElevenLabsTts(
 async function synthesizeWindowsSapi(text: string, outWavPath: string): Promise<void> {
   const safeText = text.replace(/'/g, "''").replace(/[\r\n]+/g, ' ');
   const safePath = outWavPath.replace(/'/g, "''");
-  const psScript = `Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.Rate = 1; $s.SetOutputToWaveFile('${safePath}'); $s.Speak('${safeText}'); $s.Dispose();`;
+  const psScript = `Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.Rate = 2; $s.SetOutputToWaveFile('${safePath}'); $s.Speak('${safeText}'); $s.Dispose();`;
   await new Promise<void>((resolve, reject) => {
     const proc = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', psScript]);
     let stderr = '';
@@ -300,28 +322,39 @@ export async function synthesizeSceneAudio(
   } catch (err) {
     console.warn(`[ttsService] Primary (${settings.ttsProvider}) failed on scene ${sceneIndex}: ${(err as Error).message}`);
     try {
-      await synthesizeGoogleTtsFallback(text, mp3Path);
+      // Try alternate neural Edge voice once before falling back to Google TTS
+      const altVoice =
+        settings.ttsVoice === 'id-ID-GadisNeural' ? 'id-ID-ArdiNeural' : 'id-ID-GadisNeural';
+      await synthesizeEdgeTtsOnce(text, mp3Path, altVoice, settings.ttsRate);
       audioPath = mp3Path;
-      providerUsed = 'google_id_fallback';
-      console.log(`[ttsService] Scene ${sceneIndex} recovered via Google TTS Indonesian fallback.`);
-    } catch (errG) {
-      console.warn(`[ttsService] Google TTS fallback failed on scene ${sceneIndex}: ${(errG as Error).message}`);
+      providerUsed = 'edge_alt_fallback';
+      console.log(`[ttsService] Scene ${sceneIndex} recovered via Edge neural alt voice (${altVoice}).`);
+    } catch {
       try {
-        await synthesizeWindowsSapi(text, wavPath);
-        audioPath = wavPath;
-        providerUsed = 'windows_fallback';
-      } catch (err2) {
-        console.warn(`[ttsService] Windows SAPI fallback failed: ${(err2 as Error).message}`);
-        const estDur = Math.max(4.5, text.split(/\s+/).length / 2.45);
-        await generateSilentWav(wavPath, estDur);
-        audioPath = wavPath;
-        providerUsed = 'silent_fallback';
+        await synthesizeGoogleTtsFallback(text, mp3Path);
+        audioPath = mp3Path;
+        providerUsed = 'google_id_fallback';
+        console.log(`[ttsService] Scene ${sceneIndex} recovered via speed-matched Google TTS Indonesian fallback.`);
+      } catch (errG) {
+        console.warn(`[ttsService] Google TTS fallback failed on scene ${sceneIndex}: ${(errG as Error).message}`);
+        try {
+          await synthesizeWindowsSapi(text, wavPath);
+          audioPath = wavPath;
+          providerUsed = 'windows_fallback';
+        } catch (err2) {
+          console.warn(`[ttsService] Windows SAPI fallback failed: ${(err2 as Error).message}`);
+          const estDur = Math.max(4.5, text.split(/\s+/).length / 2.6);
+          await generateSilentWav(wavPath, estDur);
+          audioPath = wavPath;
+          providerUsed = 'silent_fallback';
+        }
       }
     }
   }
 
   const rawDur = await probeAudioDuration(audioPath);
-  const sceneDur = Math.round((rawDur + 0.25) * 100) / 100;
+  // Zero dead-air pacing: crisp 0.08s transition gap keeps viewers hooked
+  const sceneDur = Math.round((rawDur + 0.08) * 100) / 100;
   const subtitles = buildChunkedSubtitlesFromText(text, sceneGlobalStartSec, rawDur);
 
   return { audioPath, durationSec: sceneDur, subtitles, providerUsed };

@@ -139,6 +139,7 @@ export async function renderProjectVideo(project: VideoProject): Promise<VideoPr
       enableBgm: settings.enableBgm,
       bgmVolume: settings.bgmVolume,
       enableSfx: settings.enableSfx,
+      niche: project.niche,
     });
 
     // 4. Render 1080x1920 @ 30fps frames piped directly into FFmpeg

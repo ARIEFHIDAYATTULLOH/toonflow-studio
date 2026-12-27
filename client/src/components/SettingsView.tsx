@@ -123,8 +123,8 @@ export function SettingsView({ onSaved }: { onSaved: () => void }) {
                 onChange={(e) => setS({ ...s, textProvider: e.target.value as any })}
                 className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white"
               >
-                <option value="local">Lokal Gratis (20+ Topik Siap Pakai)</option>
-                <option value="gemini">Gemini 2.5 Flash API</option>
+                <option value="local">Lokal Gratis (25 Topik Siap Pakai)</option>
+                <option value="gemini">Gemini 3.5 Flash-Lite API (Auto-Fallback)</option>
                 <option value="openai">OpenAI GPT-4o-mini API</option>
               </select>
             </label>
@@ -170,7 +170,7 @@ export function SettingsView({ onSaved }: { onSaved: () => void }) {
               <input
                 value={s.ttsRate}
                 onChange={(e) => setS({ ...s, ttsRate: e.target.value })}
-                placeholder="+6%"
+                placeholder="+12%"
                 className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white font-mono"
               />
             </label>

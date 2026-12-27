@@ -6,6 +6,7 @@ import {
   autoReplyTikTokBusinessComments,
   autoReplyYouTubeComments,
 } from '../services/commentAutoReply.js';
+import { fetchYoutubePerformance } from '../services/youtubeAnalytics.js';
 
 const REPLIED_FILE = path.join(DATA_DIR, 'ci-replied-comments.json');
 
@@ -62,17 +63,29 @@ async function main() {
   hydrateEnv();
 
   const repliedIds = loadRepliedIds();
-  const yt = await autoReplyYouTubeComments(repliedIds, { dryRun, maxReplies: 10 });
-  const tt = await autoReplyTikTokBusinessComments(repliedIds, { dryRun, maxReplies: 10 });
+  const [yt, tt, ytPerf] = await Promise.all([
+    autoReplyYouTubeComments(repliedIds, { dryRun, maxReplies: 10 }),
+    autoReplyTikTokBusinessComments(repliedIds, { dryRun, maxReplies: 10 }),
+    fetchYoutubePerformance(10),
+  ]);
 
   console.log(`[YT] ${yt.status}: ${yt.message}`);
   console.log(`[TT] ${tt.status}: ${tt.message}`);
+  if (ytPerf.ok) {
+    console.log(
+      `[YT STATS] ${ytPerf.channelTitle}: ${ytPerf.subscribers} subs, ${ytPerf.totalChannelViews} views, avg ${ytPerf.avgViews} views/video, avg like ${ytPerf.avgLikeRatePct}%`
+    );
+  }
 
   if (!dryRun) saveRepliedIds(repliedIds);
 
   const lines = [...yt.replies, ...tt.replies].map(
     (r) => `| ${r.platform.toUpperCase()} | ${r.author} | ${r.commentText.replace(/\|/g, '/').slice(0, 80)} | ${r.replyText.replace(/\|/g, '/')} |`
   );
+
+  const perfMd = ytPerf.ok
+    ? `\n### 📊 Snapshot Performa YouTube (${ytPerf.channelTitle})\n- **Subscribers:** ${ytPerf.subscribers} | **Total Views:** ${ytPerf.totalChannelViews} | **Avg Views:** ${ytPerf.avgViews} | **Avg Like Rate:** ${ytPerf.avgLikeRatePct}%\n${ytPerf.diagnosis.map((d) => `- 💡 ${d}`).join('\n')}\n`
+    : '';
 
   writeSummary(`
 ## 💬 ToonFlow Studio — Auto-Reply Komentar Summary
@@ -81,6 +94,7 @@ async function main() {
 - **Dry-Run:** \`${dryRun}\`
 
 ${lines.length > 0 ? `| Platform | Penonton | Komentar | Balasan AI |\n| --- | --- | --- | --- |\n${lines.join('\n')}` : '_Tidak ada balasan baru pada run ini._'}
+${perfMd}
 `);
 }
 
