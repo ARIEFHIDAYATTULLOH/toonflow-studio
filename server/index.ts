@@ -111,9 +111,10 @@ function maskSettings(s: ReturnType<typeof getSettings>) {
 }
 
 function escapeHtml(value: unknown): string {
-  return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+  const entities: Record<string, string> = {
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[char] || char);
+  };
+  return String(value ?? '').replace(/[&<>"']/g, (char) => entities[char] || char);
 }
 
 // Dashboard overview
