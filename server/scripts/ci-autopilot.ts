@@ -131,7 +131,7 @@ async function main() {
     .split(',')
     .map((p) => p.trim().toLowerCase())
     .filter((p): p is PlatformId =>
-      ['youtube', 'tiktok', 'facebook', 'export'].includes(p)
+      ['youtube', 'tiktok', 'export'].includes(p)
     );
   const platforms: PlatformId[] = dryRun
     ? ['export']
