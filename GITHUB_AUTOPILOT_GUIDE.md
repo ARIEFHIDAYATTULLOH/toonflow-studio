@@ -54,11 +54,6 @@ git push -u origin main
 | `TIKTOK_REFRESH_TOKEN` | Refresh token dari dashboard lokal |
 | `TIKTOK_POST_MODE` | `INBOX_DRAFT` (sebelum audit) atau `DIRECT_POST` |
 
-### Facebook Page Reels (Auto-Upload Resmi)
-| Nama Secret | Keterangan |
-| --- | --- |
-| `FACEBOOK_PAGE_ID` | ID Halaman Facebook |
-| `FACEBOOK_PAGE_ACCESS_TOKEN` | Long-lived Page Access Token |
 
 ### AI & Suara Opsional (Kosongkan jika mau 100% gratis lokal + Edge TTS)
 - `TEXT_PROVIDER`: `local` / `gemini` / `openai`
