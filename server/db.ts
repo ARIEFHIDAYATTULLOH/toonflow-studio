@@ -201,7 +201,8 @@ function seedDefaults(): void {
   if (scheduleRow) {
     try {
       const config = JSON.parse(scheduleRow.config) as Record<string, unknown>;
-      const { facebookTime: _retiredFacebookTime, ...cleanConfig } = config;
+      delete config.facebookTime;
+      const cleanConfig = config;
       if (Array.isArray(cleanConfig.autoPublishPlatforms)) {
         cleanConfig.autoPublishPlatforms = cleanConfig.autoPublishPlatforms.filter((platform) => platform !== 'facebook');
       }
