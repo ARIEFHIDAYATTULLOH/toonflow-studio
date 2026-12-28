@@ -42,18 +42,41 @@ export function slugify(text: string): string {
 function resolveSceneBackground(
   niche: NicheId,
   narration: string,
-  fallback: BackgroundId
+  fallback: BackgroundId,
+  storyTitle: string,
+  sceneIndex: number
 ): BackgroundId {
   const text = narration.toLowerCase();
-  // Only move a scene when its narration gives a clear visual location cue.
-  if (/(kolam|bioflok|lele|bibit ikan|ikan nila|ikan mas|parit keliling)/.test(text)) return 'kolam_bioflok';
-  if (/(jemur|gabah|hasil panen|padi menguning|karung beras|gabah kering)/.test(text)) return 'halaman_jemur';
-  if (/(warung|pasar|jualan|pedagang|pembeli|toko)/.test(text)) return 'warung_umkm';
-  if (/(kebun|sayuran|bedengan|kompos|pupuk organik|tanaman cabai)/.test(text)) return 'kebun_organik';
-  if (/(pos ronda|warga berkumpul|tetangga|rapat warga)/.test(text)) return 'pos_ronda';
-  if (niche === 'kesehatan' && /(memasak|resep|bahan makanan|sayur|buah|dapur)/.test(text)) return 'dapur_nutrisi';
-  if (niche === 'fakta_unik' && /(eksperimen|laboratorium|reaksi kimia|mikroskop|percobaan)/.test(text)) return 'lab_sains';
-  return fallback;
+
+  // Explicit narrative locations always take priority over template defaults.
+  if (/(kolam|bioflok|lele|bibit ikan|ikan nila|ikan mas|parit keliling|tambak)/.test(text)) return 'kolam_bioflok';
+  if (/(sawah|minapadi|padi|wereng|tanam padi|bibit padi|batang padi)/.test(text)) return 'sawah_desa';
+  if (/(jemur|gabah|hasil panen|padi menguning|karung beras|gabah kering|panen raya)/.test(text)) return 'halaman_jemur';
+  if (/(warung|pasar|jualan|pedagang|pembeli|toko|pelanggan)/.test(text)) return 'warung_umkm';
+  if (/(kebun|sayuran|bedengan|kompos|pupuk organik|tanaman cabai|menyiram tanaman)/.test(text)) return 'kebun_organik';
+  if (/(pos ronda|warga berkumpul|tetangga|rapat warga|balai desa)/.test(text)) return 'pos_ronda';
+  if (/(memasak|resep|bahan makanan|sayur|buah|dapur|sarapan|memotong bahan)/.test(text)) return 'dapur_nutrisi';
+  if (/(eksperimen|laboratorium|reaksi kimia|mikroskop|percobaan|peneliti|sampel)/.test(text)) return 'lab_sains';
+
+  // If a template repeats only its niche's generic setting, rotate through
+  // relevant environments deterministically so identical categories do not
+  // force every scene and every story into the same background.
+  const nicheDefault: Record<NicheId, BackgroundId> = {
+    pertanian: 'sawah_desa',
+    kesehatan: 'dapur_nutrisi',
+    keuangan: 'warung_umkm',
+    fakta_unik: 'lab_sains',
+  };
+  if (fallback !== nicheDefault[niche]) return fallback;
+
+  const choices: Record<NicheId, BackgroundId[]> = {
+    pertanian: ['sawah_desa', 'kolam_bioflok', 'halaman_jemur', 'kebun_organik', 'warung_umkm'],
+    kesehatan: ['dapur_nutrisi', 'kebun_organik', 'lab_sains', 'warung_umkm'],
+    keuangan: ['warung_umkm', 'pos_ronda', 'halaman_jemur', 'dapur_nutrisi'],
+    fakta_unik: ['lab_sains', 'dapur_nutrisi', 'kebun_organik', 'pos_ronda'],
+  };
+  const options = choices[niche];
+  return options[stableTopicIndex(`${storyTitle}:${sceneIndex}:${text}`, options.length)];
 }
 
 function templateToScenes(tpl: TopicTemplate): StoryboardScene[] {
@@ -95,7 +118,7 @@ function templateToScenes(tpl: TopicTemplate): StoryboardScene[] {
       index: idx,
       narration,
       durationSec: estimateDurationFromNarration(s.narration),
-      background: resolveSceneBackground(tpl.niche, narration, s.background),
+      background: resolveSceneBackground(tpl.niche, narration, s.background, tpl.title, idx),
       cameraMotion: s.cameraMotion,
       timeOfDay: s.timeOfDay,
       characters,
@@ -273,13 +296,30 @@ function createStoryCharacters(niche: NicheId, topic: string): {
     ['#0F766E', '#D97706'], ['#2563EB', '#BE185D'], ['#7C3AED', '#0F766E'],
     ['#B45309', '#1D4ED8'], ['#047857', '#9333EA'], ['#C2410C', '#0369A1'],
   ][stableTopicIndex(`palette:${topic}`, 6)];
-  const roles: Record<NicheId, [HatStyle, OutfitStyle, HatStyle, OutfitStyle]> = {
+  const topicText = topic.toLowerCase();
+  let roles: [HatStyle, OutfitStyle, HatStyle, OutfitStyle] = {
     pertanian: ['caping', 'petani', 'bandana', 'kaos'],
     kesehatan: ['kacamata', 'jas', 'bandana', 'apron'],
     keuangan: ['peci', 'kemeja', 'none', 'kaos'],
     fakta_unik: ['kacamata', 'jas', 'none', 'kemeja'],
-  };
-  const [hatA, outfitA, hatB, outfitB] = roles[niche];
+  }[niche];
+
+  // Match character clothing to the actual story subject.
+  if (niche === 'pertanian') {
+    if (/(ikan|kolam|lele|bioflok|tambak)/.test(topicText)) roles = ['caping', 'petani', 'bandana', 'apron'];
+    else if (/(pasar|warung|jualan|dagang|umkm)/.test(topicText)) roles = ['peci', 'kemeja', 'bandana', 'apron'];
+    else if (/(kebun|sayur|organik|kompos)/.test(topicText)) roles = ['caping', 'petani', 'none', 'kaos'];
+  } else if (niche === 'kesehatan') {
+    if (/(resep|sarapan|masak|makanan|nutrisi|protein)/.test(topicText)) roles = ['koki', 'apron', 'bandana', 'kaos'];
+    else if (/(dokter|vitamin|obat|jantung|laboratorium)/.test(topicText)) roles = ['kacamata', 'jas', 'bandana', 'jas'];
+  } else if (niche === 'keuangan') {
+    if (/(warung|pasar|jualan|dagang|umkm|usaha)/.test(topicText)) roles = ['peci', 'kemeja', 'bandana', 'apron'];
+    else if (/(menabung|hemat|uang|modal|investasi)/.test(topicText)) roles = ['kacamata', 'kemeja', 'none', 'kaos'];
+  } else if (niche === 'fakta_unik') {
+    if (/(eksperimen|laboratorium|reaksi kimia|mikroskop|sains)/.test(topicText)) roles = ['kacamata', 'jas', 'none', 'kemeja'];
+    else roles = ['bandana', 'kaos', 'kacamata', 'kemeja'];
+  }
+  const [hatA, outfitA, hatB, outfitB] = roles;
   return {
     charA: { name: nameA, hat: hatA, outfit: outfitA, bodyColor: palette[0] },
     charB: { name: nameB, hat: hatB, outfit: outfitB, bodyColor: palette[1] },
