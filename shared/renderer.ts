@@ -917,6 +917,32 @@ function drawCharacter(
   ctx.fill();
   ctx.stroke();
 
+  // Hair silhouette is a stable identity cue distinct from costume and hat.
+  ctx.fillStyle = '#292524';
+  if (ch.hairStyle === 'short') {
+    ctx.beginPath();
+    ctx.moveTo(-70, -42);
+    ctx.quadraticCurveTo(-78, -98, -28, -88);
+    ctx.quadraticCurveTo(8, -112, 42, -82);
+    ctx.quadraticCurveTo(78, -80, 72, -34);
+    ctx.lineTo(52, -50); ctx.lineTo(30, -40); ctx.lineTo(8, -54);
+    ctx.lineTo(-18, -40); ctx.lineTo(-48, -50); ctx.closePath(); ctx.fill();
+  } else if (ch.hairStyle === 'curly') {
+    for (let h = -4; h <= 4; h++) {
+      ctx.beginPath();
+      ctx.arc(h * 16, -70 - Math.abs(h % 2) * 8, 17, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.beginPath(); ctx.ellipse(0, -66, 72, 24, 0, Math.PI, Math.PI * 2); ctx.fill();
+  } else if (ch.hairStyle === 'long') {
+    ctx.beginPath();
+    ctx.moveTo(-72, -48); ctx.quadraticCurveTo(-92, -110, -20, -94);
+    ctx.quadraticCurveTo(46, -108, 72, -48); ctx.lineTo(76, 62);
+    ctx.quadraticCurveTo(54, 76, 48, 38); ctx.lineTo(48, -42);
+    ctx.quadraticCurveTo(0, -62, -48, -42); ctx.lineTo(-48, 42);
+    ctx.quadraticCurveTo(-60, 76, -78, 56); ctx.closePath(); ctx.fill();
+  }
+
   // Subtle 3D shading crescent
   ctx.fillStyle = 'rgba(203,213,225,0.4)';
   ctx.beginPath();
