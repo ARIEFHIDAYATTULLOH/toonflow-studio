@@ -53,12 +53,15 @@ export type SfxId = 'whoosh' | 'pop' | 'ding' | 'splash';
 
 export type PlatformId = 'youtube' | 'tiktok' | 'export';
 
+export type HairStyle = 'short' | 'curly' | 'long' | 'bald';
+
 export interface SceneCharacter {
   id: string;
   name: string;
   side: 'left' | 'right' | 'center';
   hat: HatStyle;
   outfit: OutfitStyle;
+  hairStyle?: HairStyle;
   bodyColor: string;
   expression: Expression;
   pose: Pose;

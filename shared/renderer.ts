@@ -791,13 +791,45 @@ function drawCharacter(
     ctx.lineWidth = 4;
     ctx.stroke();
   } else if (ch.outfit === 'jas') {
-    // Lab coat / blazer lapels
-    ctx.fillStyle = '#FFFFFF';
+    // Distinct white coat with lapels, pocket and colored tie.
+    ctx.fillStyle = '#F8FAFC';
     ctx.beginPath();
-    ctx.moveTo(-28, torsoY); ctx.lineTo(0, torsoY + 82); ctx.lineTo(28, torsoY); ctx.closePath(); ctx.fill();
+    ctx.moveTo(-48, torsoY + 4); ctx.lineTo(-22, torsoY + 4); ctx.lineTo(0, torsoY + 74);
+    ctx.lineTo(22, torsoY + 4); ctx.lineTo(48, torsoY + 4); ctx.lineTo(48, torsoY + 154);
+    ctx.lineTo(-48, torsoY + 154); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 3; ctx.stroke();
     ctx.fillStyle = '#DC2626';
     ctx.beginPath();
     ctx.moveTo(-7, torsoY + 16); ctx.lineTo(7, torsoY + 16); ctx.lineTo(10, torsoY + 62); ctx.lineTo(0, torsoY + 74); ctx.lineTo(-10, torsoY + 62); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#BFDBFE'; ctx.fillRect(24, torsoY + 94, 14, 26);
+  } else if (ch.outfit === 'kaos') {
+    // Casual T-shirt graphic makes this outfit visibly different from the base torso.
+    ctx.fillStyle = '#F8FAFC';
+    ctx.beginPath();
+    ctx.moveTo(-48, torsoY + 14); ctx.lineTo(-68, torsoY + 38); ctx.lineTo(-52, torsoY + 76);
+    ctx.lineTo(-40, torsoY + 66); ctx.lineTo(-40, torsoY + 148);
+    ctx.lineTo(40, torsoY + 148); ctx.lineTo(40, torsoY + 66);
+    ctx.lineTo(52, torsoY + 76); ctx.lineTo(68, torsoY + 38); ctx.lineTo(48, torsoY + 14);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = ch.bodyColor || '#2563EB';
+    ctx.beginPath(); ctx.arc(0, torsoY + 82, 18, 0, Math.PI * 2); ctx.fill();
+  } else if (ch.outfit === 'kemeja') {
+    // Button-up shirt with collar, center placket and chest pocket.
+    ctx.fillStyle = '#F8FAFC';
+    ctx.beginPath();
+    ctx.moveTo(-48, torsoY + 10); ctx.lineTo(-58, torsoY + 32); ctx.lineTo(-42, torsoY + 62);
+    ctx.lineTo(-38, torsoY + 148); ctx.lineTo(38, torsoY + 148); ctx.lineTo(42, torsoY + 62);
+    ctx.lineTo(58, torsoY + 32); ctx.lineTo(48, torsoY + 10); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = '#DBEAFE';
+    ctx.beginPath(); ctx.moveTo(-18, torsoY + 8); ctx.lineTo(0, torsoY + 30); ctx.lineTo(-5, torsoY + 50); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(18, torsoY + 8); ctx.lineTo(0, torsoY + 30); ctx.lineTo(5, torsoY + 50); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#64748B'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, torsoY + 52); ctx.lineTo(0, torsoY + 138); ctx.stroke();
+    ctx.fillStyle = '#D97706'; ctx.fillRect(18, torsoY + 78, 18, 28);
+    ctx.fillStyle = '#475569';
+    for (let b = 0; b < 3; b++) { ctx.beginPath(); ctx.arc(0, torsoY + 66 + b * 22, 3, 0, Math.PI * 2); ctx.fill(); }
   }
   ctx.restore();
 
@@ -884,6 +916,32 @@ function drawCharacter(
   ctx.ellipse(0, 0, 86, 82, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+
+  // Hair silhouette is a stable identity cue distinct from costume and hat.
+  ctx.fillStyle = '#292524';
+  if (ch.hairStyle === 'short') {
+    ctx.beginPath();
+    ctx.moveTo(-70, -42);
+    ctx.quadraticCurveTo(-78, -98, -28, -88);
+    ctx.quadraticCurveTo(8, -112, 42, -82);
+    ctx.quadraticCurveTo(78, -80, 72, -34);
+    ctx.lineTo(52, -50); ctx.lineTo(30, -40); ctx.lineTo(8, -54);
+    ctx.lineTo(-18, -40); ctx.lineTo(-48, -50); ctx.closePath(); ctx.fill();
+  } else if (ch.hairStyle === 'curly') {
+    for (let h = -4; h <= 4; h++) {
+      ctx.beginPath();
+      ctx.arc(h * 16, -70 - Math.abs(h % 2) * 8, 17, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.beginPath(); ctx.ellipse(0, -66, 72, 24, 0, Math.PI, Math.PI * 2); ctx.fill();
+  } else if (ch.hairStyle === 'long') {
+    ctx.beginPath();
+    ctx.moveTo(-72, -48); ctx.quadraticCurveTo(-92, -110, -20, -94);
+    ctx.quadraticCurveTo(46, -108, 72, -48); ctx.lineTo(76, 62);
+    ctx.quadraticCurveTo(54, 76, 48, 38); ctx.lineTo(48, -42);
+    ctx.quadraticCurveTo(0, -62, -48, -42); ctx.lineTo(-48, 42);
+    ctx.quadraticCurveTo(-60, 76, -78, 56); ctx.closePath(); ctx.fill();
+  }
 
   // Subtle 3D shading crescent
   ctx.fillStyle = 'rgba(203,213,225,0.4)';
