@@ -171,6 +171,14 @@ Topik/Arahan: ${customTopic || 'Pilih topik baru yang bikin kaget, sangat releva
 Hindari topik yang sudah dipakai: ${avoidTitles.slice(0, 20).join('; ') || 'tidak ada'}
 ${performanceHint ? `DATA PERFORMA CHANNEL: ${performanceHint}` : ''}
 
+ATURAN IDENTITAS VISUAL (WAJIB):
+- Buat dua karakter dengan nama Indonesia yang berbeda dan spesifik untuk cerita ini. Jangan memakai nama tokoh yang sama terus-menerus dari video sebelumnya.
+- Pilih profesi, aksesori kepala, dan kostum yang benar-benar sesuai dengan topik dan lokasi cerita. Petani memakai pakaian kerja pertanian; peneliti memakai jas lab; pedagang memakai pakaian pemilik toko; koki memakai apron/topi koki.
+- Jangan memberi kostum yang sama kepada semua tokoh. Bedakan siluet dan warna dominan kedua karakter.
+- Pertahankan nama, kostum, dan warna karakter yang sama di seluruh adegan dalam satu cerita.
+- Setiap adegan harus memilih lokasi yang paling tepat dengan narasi. Variasikan sudut pandang dan detail lokasi; jangan menaruh semua adegan di satu latar jika narasi berpindah tempat.
+- Jangan memakai nama Pak Slamet, Juragan Ipul, Mas Budi, atau Prof. Darto sebagai karakter default.
+
 ATURAN KETAT ALGORITMA VIEWER, LIKE, KOMEN & FOLLOW (WAJIB DIPATUHI):
 1. DURASI SWEET SPOT: Total kata narasi HARUS tepat 152 hingga 170 kata (agar saat dibaca kecepatan +12% durasinya 61–67 detik — lolos syarat TikTok Creator Rewards >60 detik SEKALIGUS sangat padat agar Average Percentage Viewed YouTube Shorts & TikTok tinggi).
 2. 10 ADEGAN DINAMIS (14–18 kata per adegan, TANPA basa-basi pembuka seperti "Halo guys" atau "Pernahkah kamu..."):
