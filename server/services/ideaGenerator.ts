@@ -223,6 +223,38 @@ function pickValid<T extends string>(val: any, allowed: T[], fallback: T): T {
   return allowed.includes(val) ? val : fallback;
 }
 
+const LOCAL_NAME_PAIRS: Array<[string, string]> = [
+  ['Raka', 'Naya'], ['Dimas', 'Alya'], ['Bayu', 'Sinta'], ['Fajar', 'Mira'],
+  ['Rendi', 'Laras'], ['Arga', 'Tari'], ['Ilham', 'Citra'], ['Bima', 'Keira'],
+  ['Rafi', 'Nadia'], ['Yoga', 'Intan'], ['Danu', 'Vina'], ['Adit', 'Zahra'],
+];
+
+function stableTopicIndex(value: string, modulo: number): number {
+  return crypto.createHash('sha256').update(value.toLowerCase().trim()).digest().readUInt32BE(0) % modulo;
+}
+
+function createStoryCharacters(niche: NicheId, topic: string): {
+  charA: TopicTemplate['charA'];
+  charB: TopicTemplate['charB'];
+} {
+  const [nameA, nameB] = LOCAL_NAME_PAIRS[stableTopicIndex(topic, LOCAL_NAME_PAIRS.length)];
+  const palette = [
+    ['#0F766E', '#D97706'], ['#2563EB', '#BE185D'], ['#7C3AED', '#0F766E'],
+    ['#B45309', '#1D4ED8'], ['#047857', '#9333EA'], ['#C2410C', '#0369A1'],
+  ][stableTopicIndex(`palette:${topic}`, 6)];
+  const roles: Record<NicheId, [HatStyle, OutfitStyle, HatStyle, OutfitStyle]> = {
+    pertanian: ['caping', 'petani', 'bandana', 'kaos'],
+    kesehatan: ['kacamata', 'jas', 'bandana', 'apron'],
+    keuangan: ['peci', 'kemeja', 'none', 'kaos'],
+    fakta_unik: ['kacamata', 'jas', 'none', 'kemeja'],
+  };
+  const [hatA, outfitA, hatB, outfitB] = roles[niche];
+  return {
+    charA: { name: nameA, hat: hatA, outfit: outfitA, bodyColor: palette[0] },
+    charB: { name: nameB, hat: hatB, outfit: outfitB, bodyColor: palette[1] },
+  };
+}
+
 function buildCustomLocalTemplate(niche: NicheId, customTopic: string): TopicTemplate {
   const defaultBg: BackgroundId =
     niche === 'pertanian' ? 'sawah_desa' :
@@ -240,8 +272,7 @@ function buildCustomLocalTemplate(niche: NicheId, customTopic: string): TopicTem
     hashtags: ['#ceritaanimasi', '#edukasi', '#tipspraktis', `#${niche.replace('_', '')}`],
     ctaQuestion: `Menurut kamu, cara soal ${topic} ini sudah sering dilakukan di tempatmu belum? Tulis di komentar!`,
     estimatedViews: '100K – 400K',
-    charA: { name: 'Pak Slamet', hat: niche === 'pertanian' ? 'caping' : 'kacamata', outfit: niche === 'pertanian' ? 'petani' : 'jas', bodyColor: '#16A34A' },
-    charB: { name: 'Mas Budi', hat: 'peci', outfit: 'sarung', bodyColor: '#7C3AED' },
+    ...createStoryCharacters(niche, topic),
     scenes: [
       { narration: `Banyak orang masih penasaran dan sering keliru ketika membahas soal ${topic} dalam kehidupan sehari-hari.`, background: defaultBg, timeOfDay: 'pagi', cameraMotion: 'zoom_in', prop: 'tanda_tanya', highlightText: 'BANYAK YANG KELIRU!', sfx: 'whoosh', speaker: 'b', aPose: 'berdiri', aExpr: 'normal', bPose: 'menggeleng', bExpr: 'bingung', showB: true },
       { narration: `Suatu pagi, Mas Budi langsung heboh karena merasa cara lamanya soal ${topic} ternyata tidak membuahkan hasil maksimal.`, background: defaultBg, timeOfDay: 'pagi', cameraMotion: 'pan_right', prop: 'silang_merah', sfx: 'pop', speaker: 'b', aPose: 'berdiri', aExpr: 'normal', bPose: 'angkat_tangan', bExpr: 'kaget', showB: true },
@@ -360,16 +391,16 @@ function sanitizeAiTemplate(raw: any, niche: NicheId, src: string): TopicTemplat
     ctaQuestion: String(raw.ctaQuestion || 'Bagaimana pendapatmu? Tulis di komentar ya!'),
     estimatedViews: '150K – 600K',
     charA: {
-      name: String(raw.charA?.name || 'Pak Slamet'),
-      hat: pickValid(raw.charA?.hat, VALID_HATS, 'caping'),
-      outfit: pickValid(raw.charA?.outfit, VALID_OUTFITS, 'petani'),
-      bodyColor: String(raw.charA?.bodyColor || '#16A34A'),
+      name: String(raw.charA?.name || createStoryCharacters(niche, String(raw.title || 'cerita baru')).charA.name),
+      hat: pickValid(raw.charA?.hat, VALID_HATS, createStoryCharacters(niche, String(raw.title || 'cerita baru')).charA.hat),
+      outfit: pickValid(raw.charA?.outfit, VALID_OUTFITS, createStoryCharacters(niche, String(raw.title || 'cerita baru')).charA.outfit),
+      bodyColor: String(raw.charA?.bodyColor || createStoryCharacters(niche, String(raw.title || 'cerita baru')).charA.bodyColor),
     },
     charB: {
-      name: String(raw.charB?.name || 'Juragan Ipul'),
-      hat: pickValid(raw.charB?.hat, VALID_HATS, 'peci'),
-      outfit: pickValid(raw.charB?.outfit, VALID_OUTFITS, 'sarung'),
-      bodyColor: String(raw.charB?.bodyColor || '#7C3AED'),
+      name: String(raw.charB?.name || createStoryCharacters(niche, String(raw.title || 'cerita baru')).charB.name),
+      hat: pickValid(raw.charB?.hat, VALID_HATS, createStoryCharacters(niche, String(raw.title || 'cerita baru')).charB.hat),
+      outfit: pickValid(raw.charB?.outfit, VALID_OUTFITS, createStoryCharacters(niche, String(raw.title || 'cerita baru')).charB.outfit),
+      bodyColor: String(raw.charB?.bodyColor || createStoryCharacters(niche, String(raw.title || 'cerita baru')).charB.bodyColor),
     },
     scenes: safeScenes.map((s: any) => ({
       narration: String(s.narration || '').trim(),
