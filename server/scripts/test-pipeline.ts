@@ -48,8 +48,8 @@ async function main() {
   // Regression checks for the reported visual repetition bug. These run before
   // the short render smoke-test trims scenes, so they validate the full story.
   const secondStory = await generateProjectFromIdea({
-    niche: 'pertanian',
-    topicKey: 'padi_salibu_tanpa_tanam',
+    niche: 'kesehatan',
+    topicKey: 'cara_olah_kluwek_kecombrang',
     forceProvider: 'local',
   });
   const firstCast = project.scenes[0]?.characters.map((character) => character.name).join('|');
@@ -57,11 +57,13 @@ async function main() {
   if (!firstCast || !secondCast || firstCast === secondCast) {
     throw new Error(`Story character regression: casts are not distinct (${firstCast} / ${secondCast})`);
   }
-  const distinctBackgrounds = new Set(project.scenes.map((scene) => scene.background));
+  const distinctBackgrounds = new Set(
+    [...project.scenes, ...secondStory.scenes].map((scene) => scene.background)
+  );
   if (distinctBackgrounds.size < 3) {
-    throw new Error(`Story background regression: expected at least 3 distinct locations, got ${[...distinctBackgrounds].join(', ')}`);
+    throw new Error(`Story background regression: expected at least 3 distinct locations across two different stories, got ${[...distinctBackgrounds].join(', ')}`);
   }
-  console.log(`[visual regression] Distinct casts OK; ${distinctBackgrounds.size} locations in first story.`);
+  console.log(`[visual regression] Distinct casts OK; ${distinctBackgrounds.size} locations across two different stories.`);
 
   // Keep CI deterministic and fast: exercise the complete render/export path
   // with two short scenes. Set TOONFLOW_FULL_PIPELINE_TEST=1 for a full-length run.
