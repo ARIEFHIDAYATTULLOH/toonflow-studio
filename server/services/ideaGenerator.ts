@@ -297,12 +297,13 @@ function createStoryCharacters(niche: NicheId, topic: string): {
     ['#B45309', '#1D4ED8'], ['#047857', '#9333EA'], ['#C2410C', '#0369A1'],
   ][stableTopicIndex(`palette:${topic}`, 6)];
   const topicText = topic.toLowerCase();
-  let roles: [HatStyle, OutfitStyle, HatStyle, OutfitStyle] = {
+  const defaultRoles: Record<NicheId, [HatStyle, OutfitStyle, HatStyle, OutfitStyle]> = {
     pertanian: ['caping', 'petani', 'bandana', 'kaos'],
     kesehatan: ['kacamata', 'jas', 'bandana', 'apron'],
     keuangan: ['peci', 'kemeja', 'none', 'kaos'],
     fakta_unik: ['kacamata', 'jas', 'none', 'kemeja'],
-  }[niche];
+  };
+  let roles: [HatStyle, OutfitStyle, HatStyle, OutfitStyle] = defaultRoles[niche];
 
   // Match character clothing to the actual story subject.
   if (niche === 'pertanian') {
