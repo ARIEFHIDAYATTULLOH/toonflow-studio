@@ -50,9 +50,9 @@ jobs:
         if: always() && runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
-          name: toonflow-render-audit-windows
+          name: toonflow-render-audit-windows-${{ github.run_id }}
           path: |
             output/_audit/**
             output/**/*.mp4
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
