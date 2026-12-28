@@ -40,15 +40,19 @@ export function slugify(text: string): string {
 }
 
 function templateToScenes(tpl: TopicTemplate): StoryboardScene[] {
+  const storyCharacters = createStoryCharacters(tpl.niche, tpl.title);
   return tpl.scenes.map((s, idx) => {
+    const narration = s.narration
+      .split(tpl.charA.name).join(storyCharacters.charA.name)
+      .split(tpl.charB.name).join(storyCharacters.charB.name);
     const characters: SceneCharacter[] = [
       {
         id: 'char_a',
-        name: tpl.charA.name,
+        name: storyCharacters.charA.name,
         side: s.showB ? 'left' : 'center',
-        hat: tpl.charA.hat,
-        outfit: tpl.charA.outfit,
-        bodyColor: tpl.charA.bodyColor,
+        hat: storyCharacters.charA.hat,
+        outfit: storyCharacters.charA.outfit,
+        bodyColor: storyCharacters.charA.bodyColor,
         expression: s.aExpr,
         pose: s.aPose,
         speaking: s.speaker === 'a' || s.speaker === 'both' || s.speaker === 'narrator',
@@ -57,11 +61,11 @@ function templateToScenes(tpl: TopicTemplate): StoryboardScene[] {
     if (s.showB) {
       characters.push({
         id: 'char_b',
-        name: tpl.charB.name,
+        name: storyCharacters.charB.name,
         side: 'right',
-        hat: tpl.charB.hat,
-        outfit: tpl.charB.outfit,
-        bodyColor: tpl.charB.bodyColor,
+        hat: storyCharacters.charB.hat,
+        outfit: storyCharacters.charB.outfit,
+        bodyColor: storyCharacters.charB.bodyColor,
         expression: s.bExpr || 'normal',
         pose: s.bPose || 'berdiri',
         speaking: s.speaker === 'b' || s.speaker === 'both',
@@ -70,7 +74,7 @@ function templateToScenes(tpl: TopicTemplate): StoryboardScene[] {
     return {
       id: `scene_${idx}_${crypto.randomBytes(3).toString('hex')}`,
       index: idx,
-      narration: s.narration,
+      narration,
       durationSec: estimateDurationFromNarration(s.narration),
       background: s.background,
       cameraMotion: s.cameraMotion,
