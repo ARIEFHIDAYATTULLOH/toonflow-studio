@@ -39,6 +39,23 @@ export function slugify(text: string): string {
   );
 }
 
+function resolveSceneBackground(
+  niche: NicheId,
+  narration: string,
+  fallback: BackgroundId
+): BackgroundId {
+  const text = narration.toLowerCase();
+  // Only move a scene when its narration gives a clear visual location cue.
+  if (/(kolam|bioflok|lele|bibit ikan|ikan nila|ikan mas|parit keliling)/.test(text)) return 'kolam_bioflok';
+  if (/(jemur|gabah|hasil panen|padi menguning|karung beras|gabah kering)/.test(text)) return 'halaman_jemur';
+  if (/(warung|pasar|jualan|pedagang|pembeli|toko)/.test(text)) return 'warung_umkm';
+  if (/(kebun|sayuran|bedengan|kompos|pupuk organik|tanaman cabai)/.test(text)) return 'kebun_organik';
+  if (/(pos ronda|warga berkumpul|tetangga|rapat warga)/.test(text)) return 'pos_ronda';
+  if (niche === 'kesehatan' && /(memasak|resep|bahan makanan|sayur|buah|dapur)/.test(text)) return 'dapur_nutrisi';
+  if (niche === 'fakta_unik' && /(eksperimen|laboratorium|reaksi kimia|mikroskop|percobaan)/.test(text)) return 'lab_sains';
+  return fallback;
+}
+
 function templateToScenes(tpl: TopicTemplate): StoryboardScene[] {
   const storyCharacters = createStoryCharacters(tpl.niche, tpl.title);
   return tpl.scenes.map((s, idx) => {
@@ -76,7 +93,7 @@ function templateToScenes(tpl: TopicTemplate): StoryboardScene[] {
       index: idx,
       narration,
       durationSec: estimateDurationFromNarration(s.narration),
-      background: s.background,
+      background: resolveSceneBackground(tpl.niche, narration, s.background),
       cameraMotion: s.cameraMotion,
       timeOfDay: s.timeOfDay,
       characters,
