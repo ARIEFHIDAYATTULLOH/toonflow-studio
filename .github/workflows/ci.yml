@@ -2,9 +2,9 @@ name: ToonFlow CI
 
 on:
   push:
-    branches: [main, "hardening/**"]
+    branches: [main, "hardening/**", "feature/**"]
   pull_request:
-    branches: [main]
+    branches: [main, "hardening/**"]
 
 permissions:
   contents: read
