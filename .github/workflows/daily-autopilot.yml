@@ -57,6 +57,14 @@ jobs:
             npm install --no-audit --no-fund
           fi
 
+      - name: Cache AI backgrounds
+        uses: actions/cache@v4
+        with:
+          path: data/bg_cache
+          key: bg-cache-${{ github.run_id }}
+          restore-keys: |
+            bg-cache-
+
       - name: Run ToonFlow Daily Autopilot
         env:
           TARGET_NICHE: ${{ github.event.inputs.niche || 'auto' }}
@@ -76,6 +84,19 @@ jobs:
           AFFILIATE_NAME: ${{ secrets.AFFILIATE_NAME }}
           AFFILIATE_URL: ${{ secrets.AFFILIATE_URL }}
           AFFILIATE_CTA: ${{ secrets.AFFILIATE_CTA }}
+          AFFILIATE_NICHE: ${{ secrets.AFFILIATE_NICHE }}
+          AFFILIATE_NAME_PERTANIAN: ${{ secrets.AFFILIATE_NAME_PERTANIAN }}
+          AFFILIATE_URL_PERTANIAN: ${{ secrets.AFFILIATE_URL_PERTANIAN }}
+          AFFILIATE_CTA_PERTANIAN: ${{ secrets.AFFILIATE_CTA_PERTANIAN }}
+          AFFILIATE_NAME_KEUANGAN: ${{ secrets.AFFILIATE_NAME_KEUANGAN }}
+          AFFILIATE_URL_KEUANGAN: ${{ secrets.AFFILIATE_URL_KEUANGAN }}
+          AFFILIATE_CTA_KEUANGAN: ${{ secrets.AFFILIATE_CTA_KEUANGAN }}
+          AFFILIATE_NAME_KESEHATAN: ${{ secrets.AFFILIATE_NAME_KESEHATAN }}
+          AFFILIATE_URL_KESEHATAN: ${{ secrets.AFFILIATE_URL_KESEHATAN }}
+          AFFILIATE_CTA_KESEHATAN: ${{ secrets.AFFILIATE_CTA_KESEHATAN }}
+          AFFILIATE_NAME_FAKTA_UNIK: ${{ secrets.AFFILIATE_NAME_FAKTA_UNIK }}
+          AFFILIATE_URL_FAKTA_UNIK: ${{ secrets.AFFILIATE_URL_FAKTA_UNIK }}
+          AFFILIATE_CTA_FAKTA_UNIK: ${{ secrets.AFFILIATE_CTA_FAKTA_UNIK }}
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}

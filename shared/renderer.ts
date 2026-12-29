@@ -947,6 +947,45 @@ function drawCharacter(
     ctx.fillStyle = '#DC2626';
     ctx.beginPath();
     ctx.moveTo(-7, torsoY + 16); ctx.lineTo(7, torsoY + 16); ctx.lineTo(10, torsoY + 62); ctx.lineTo(0, torsoY + 74); ctx.lineTo(-10, torsoY + 62); ctx.closePath(); ctx.fill();
+  } else if (ch.outfit === 'kemeja') {
+    // Crisp button-up shirt with collar, buttons, and chest pocket
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.moveTo(-26, torsoY + 2);
+    ctx.lineTo(-8, torsoY + 34);
+    ctx.lineTo(0, torsoY + 18);
+    ctx.lineTo(8, torsoY + 34);
+    ctx.lineTo(26, torsoY + 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(17,24,39,0.22)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, torsoY + 22);
+    ctx.lineTo(0, torsoY + 152);
+    ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    for (let b = 0; b < 4; b++) {
+      ctx.beginPath();
+      ctx.arc(0, torsoY + 42 + b * 28, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(17,24,39,0.35)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(14, torsoY + 56, 26, 24);
+    ctx.fillStyle = '#EF4444';
+    ctx.fillRect(20, torsoY + 46, 5, 14);
+  } else {
+    // kaos: crew-neck collar + sporty chest stripe so torso never looks flat
+    ctx.fillStyle = 'rgba(255,255,255,0.24)';
+    ctx.fillRect(-52, torsoY + 58, 104, 22);
+    ctx.fillStyle = 'rgba(15,23,42,0.16)';
+    ctx.fillRect(-52, torsoY + 80, 104, 8);
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(0, torsoY + 4, 24, 0.15, Math.PI - 0.15);
+    ctx.stroke();
   }
   ctx.restore();
 
@@ -1008,12 +1047,23 @@ function drawCharacter(
     ctx.restore();
   }
 
-  // White round hand mittens
+  // White round hand mittens on expressive poses
   ctx.fillStyle = '#FFFDF7';
   ctx.strokeStyle = '#111827';
   ctx.lineWidth = 5;
   if (ch.pose === 'menunjuk') {
     ctx.beginPath(); ctx.arc(148 * dir, torsoY - 12 + armWave * 0.3, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(-76, torsoY + 148 + armWave * 0.3, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  } else if (ch.pose === 'menabur') {
+    const scoop = Math.sin(t * 6.5) * 28;
+    ctx.beginPath(); ctx.arc(142 * dir, torsoY + 50 + scoop, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(-76, torsoY + 148 + armWave * 0.3, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  } else if (ch.pose === 'angkat_tangan' || ch.pose === 'melompat') {
+    ctx.beginPath(); ctx.arc(-104, torsoY - 96 + armWave, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(106, torsoY - 96 - armWave, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  } else if (ch.pose !== 'pegang_hp') {
+    ctx.beginPath(); ctx.arc(-76, torsoY + 148 + armWave * 0.3, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(76, torsoY + 148 - armWave * 0.3, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
 
   // Head (Signature oversized white pill/round cartoon head with bold black outline!)
@@ -1024,6 +1074,48 @@ function drawCharacter(
   ctx.save();
   ctx.translate(headShake, headY);
   ctx.rotate(headTilt);
+
+  // Varied hair silhouette for characters without full hats
+  if (ch.hat === 'none' || ch.hat === 'kacamata') {
+    const hairSeed = (ch.name || '').split('').reduce((acc, c) => acc + c.charCodeAt(0), idx * 17);
+    const hairColors = ['#1E293B', '#451A03', '#312E81', '#0F172A', '#7C2D12'];
+    const hairColor = hairColors[hairSeed % hairColors.length];
+    const hairStyle = hairSeed % 3;
+    ctx.fillStyle = hairColor;
+    ctx.strokeStyle = '#111827';
+    ctx.lineWidth = 6;
+    if (hairStyle === 0) {
+      // Spiky energetic hair
+      ctx.beginPath();
+      ctx.moveTo(-74, -26);
+      ctx.quadraticCurveTo(-82, -88, -32, -96);
+      ctx.lineTo(-14, -114);
+      ctx.lineTo(10, -96);
+      ctx.lineTo(38, -112);
+      ctx.lineTo(54, -84);
+      ctx.quadraticCurveTo(86, -64, 74, -24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (hairStyle === 1) {
+      // Neat side-part hair
+      ctx.beginPath();
+      ctx.arc(0, -18, 84, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.quadraticCurveTo(22, -52, -24, -46);
+      ctx.quadraticCurveTo(-58, -42, -82, -28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      // Curly rounded puffs
+      ctx.beginPath();
+      ctx.arc(-44, -68, 30, 0, Math.PI * 2);
+      ctx.arc(0, -82, 34, 0, Math.PI * 2);
+      ctx.arc(46, -66, 28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
 
   // Head shape
   ctx.fillStyle = '#FFFDF7';
