@@ -40,6 +40,9 @@ function extractVisualCues(title = '', narration = ''): string {
   return cues.slice(0, 2).join(', ');
 }
 
+let pollinationsCooldownUntil = 0;
+let lastPollinationsCallAt = 0;
+
 export async function getOrGenerateAiBackground(
   bgId: BackgroundId,
   timeOfDay: TimeOfDay,
@@ -49,7 +52,7 @@ export async function getOrGenerateAiBackground(
   if (settings.bgProvider === 'procedural') return undefined;
 
   const sceneCues = extractVisualCues(storyContext?.title, storyContext?.narration);
-  const actBucket = storyContext?.sceneIndex !== undefined ? Math.floor(storyContext.sceneIndex / 3) : 0;
+  const actBucket = storyContext?.sceneIndex !== undefined ? Math.floor(storyContext.sceneIndex / 4) : 0;
   const storySlug = (storyContext?.title || '').trim().toLowerCase().slice(0, 48);
   const promptParts = [
     sceneCues || BG_PROMPTS[bgId],
@@ -59,7 +62,9 @@ export async function getOrGenerateAiBackground(
   ];
   const prompt = promptParts.filter(Boolean).join(', ');
 
-  const hashInput = `${settings.bgProvider}_${bgId}_${timeOfDay}_${storySlug}_act${actBucket}_${sceneCues}`;
+  // Group by story + actBucket (max ~3 unique AI backgrounds per 10-scene video)
+  // so every video looks unique without hitting rate limits on every scene.
+  const hashInput = `${settings.bgProvider}_${bgId}_${storySlug}_act${actBucket}`;
   const key = crypto.createHash('md5').update(hashInput).digest('hex');
   const seed = parseInt(key.slice(0, 7), 16) % 999999;
   const cachePath = path.join(BG_CACHE_DIR, `${key}.png`);
@@ -69,8 +74,20 @@ export async function getOrGenerateAiBackground(
 
   try {
     if (settings.bgProvider === 'pollinations') {
+      if (Date.now() < pollinationsCooldownUntil) {
+        return undefined;
+      }
+      const elapsed = Date.now() - lastPollinationsCallAt;
+      if (elapsed < 1800) {
+        await new Promise((r) => setTimeout(r, 1800 - elapsed));
+      }
+      lastPollinationsCallAt = Date.now();
       const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=720&height=1280&nologo=true&seed=${seed}`;
       const res = await fetch(url, { signal: AbortSignal.timeout(25000) });
+      if (res.status === 402 || res.status === 429) {
+        pollinationsCooldownUntil = Date.now() + 5 * 60 * 1000;
+        throw new Error(`Pollinations ${res.status}`);
+      }
       if (!res.ok) throw new Error(`Pollinations ${res.status}`);
       const buf = Buffer.from(await res.arrayBuffer());
       if (buf.length < 5000) throw new Error('Pollinations returned tiny/invalid image');
