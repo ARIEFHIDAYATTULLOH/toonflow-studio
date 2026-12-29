@@ -479,7 +479,7 @@ export function listAffiliates(): AffiliateItem[] {
 
 export function getActiveAffiliateForNiche(niche: NicheId): AffiliateItem | undefined {
   const all = listAffiliates().filter((a) => a.active);
-  return all.find((a) => a.niche === niche) || all[0];
+  return all.find((a) => a.niche === niche);
 }
 
 export function saveAffiliate(a: Omit<AffiliateItem, 'id' | 'createdAt'> & { id?: string }): AffiliateItem {
