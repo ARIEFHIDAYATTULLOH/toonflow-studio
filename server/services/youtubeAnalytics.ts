@@ -139,9 +139,12 @@ export async function fetchYoutubePerformance(maxVideos = 10): Promise<YoutubePe
       diagnosis.push('Tahap awal subscriber (<100): perjelas janji konten harian di CTA akhir agar penonton baru mau subscribe.');
     }
 
+    const likeBoost = avgLikeRatePct < 2.5
+      ? ' Rasio like masih di bawah 2.5%: WAJIB sisipkan 1 momen "fakta bikin kaget + ajakan like singkat" di adegan 5–6 dan pertanyaan pilihan mudah A vs B yang memancing debat di adegan 10.'
+      : '';
     const winningPromptHint = bestVideo && bestVideo.views > 0
-      ? `Video performa terbaik channel sejauh ini berjudul "${bestVideo.title}" (${bestVideo.views} views, ${bestVideo.likes} likes). Buat gaya hook & rasa penasaran yang sama kuatnya atau lebih tajam, dengan sudut pandang baru yang segar.`
-      : 'Channel masih tahap awal pertumbuhan: wajib buka dengan hook kontras ekstrem 1.5 detik pertama, open loop di detik 3, dan pertanyaan debat A vs B di akhir untuk memancing komentar & subscribe.';
+      ? `Video performa terbaik channel sejauh ini berjudul "${bestVideo.title}" (${bestVideo.views} views, ${bestVideo.likes} likes). Buat gaya hook & rasa penasaran yang sama kuatnya atau lebih tajam, dengan sudut pandang baru yang segar.${likeBoost}`
+      : `Channel masih tahap awal pertumbuhan: wajib buka dengan hook kontras ekstrem 1.5 detik pertama, open loop di detik 3, dan pertanyaan debat A vs B di akhir untuk memancing komentar & subscribe.${likeBoost}`;
 
     return {
       ok: true,

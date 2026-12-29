@@ -80,8 +80,8 @@ function hydrateEnvSettings(): void {
 
   // Hydrate real affiliate link if provided via GitHub Secrets — locked to matching niche
   // so e.g. a Benih Padi link never leaks onto keuangan/kesehatan/fakta_unik videos.
+  const validNiches: NicheId[] = ['pertanian', 'kesehatan', 'keuangan', 'fakta_unik'];
   if (env.AFFILIATE_URL && env.AFFILIATE_URL.trim()) {
-    const validNiches: NicheId[] = ['pertanian', 'kesehatan', 'keuangan', 'fakta_unik'];
     const affName = env.AFFILIATE_NAME?.trim() || 'Produk Rekomendasi Pilihan';
     const affUrl = env.AFFILIATE_URL.trim();
     const combined = `${affName} ${affUrl}`.toLowerCase();
@@ -108,6 +108,23 @@ function hydrateEnvSettings(): void {
         niche: affiliateNiche,
         url: affUrl,
         ctaTemplate: env.AFFILIATE_CTA?.trim() || 'Rekomendasi produk cek link di sini:',
+        estimatedCommissionRp: 8500,
+        active: true,
+      });
+    }
+  }
+
+  // Optional per-niche affiliate secrets (e.g. AFFILIATE_URL_KEUANGAN, AFFILIATE_URL_KESEHATAN)
+  for (const n of validNiches) {
+    const suffix = n.toUpperCase();
+    const url = env[`AFFILIATE_URL_${suffix}`]?.trim();
+    if (url) {
+      saveAffiliate({
+        id: `ci-affiliate-${n}`,
+        name: env[`AFFILIATE_NAME_${suffix}`]?.trim() || `Rekomendasi ${n.replace('_', ' ')}`,
+        niche: n,
+        url,
+        ctaTemplate: env[`AFFILIATE_CTA_${suffix}`]?.trim() || 'Rekomendasi produk cek link di sini:',
         estimatedCommissionRp: 8500,
         active: true,
       });
