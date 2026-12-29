@@ -259,15 +259,23 @@ function drawBackground(
   aiBgImage?: any
 ): void {
   if (aiBgImage) {
-    // Draw AI-generated 3D-style background with cover crop
+    // Draw AI-generated 3D-style background with cover crop & slight bottom crop to remove any corner watermark
     const imgW = aiBgImage.width || LOGICAL_W;
     const imgH = aiBgImage.height || LOGICAL_H;
-    const scale = Math.max((LOGICAL_W + 140) / imgW, (LOGICAL_H + 140) / imgH);
+    const usableH = imgH * 0.92;
+    const scale = Math.max((LOGICAL_W + 140) / imgW, (LOGICAL_H + 140) / usableH);
     const dw = imgW * scale;
     const dh = imgH * scale;
-    ctx.drawImage(aiBgImage, (LOGICAL_W - dw) / 2, (LOGICAL_H - dh) / 2, dw, dh);
-    // Subtle readability tint
-    ctx.fillStyle = 'rgba(0,0,0,0.08)';
+    const dx = (LOGICAL_W - dw) / 2;
+    const dy = (LOGICAL_H - usableH * scale) / 2;
+    ctx.drawImage(aiBgImage, dx, dy, dw, dh);
+    // Subtle readability tint + soft bottom vignette so characters & karaoke subtitles pop crisply
+    const vig = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+    vig.addColorStop(0, 'rgba(15,23,42,0.14)');
+    vig.addColorStop(0.45, 'rgba(15,23,42,0.06)');
+    vig.addColorStop(0.75, 'rgba(15,23,42,0.18)');
+    vig.addColorStop(1, 'rgba(15,23,42,0.42)');
+    ctx.fillStyle = vig;
     ctx.fillRect(-100, -100, LOGICAL_W + 200, LOGICAL_H + 200);
     return;
   }

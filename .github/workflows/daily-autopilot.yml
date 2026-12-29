@@ -67,7 +67,7 @@ jobs:
           TEXT_PROVIDER: ${{ secrets.TEXT_PROVIDER }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          BG_PROVIDER: ${{ secrets.BG_PROVIDER }}
+          BG_PROVIDER: ${{ secrets.BG_PROVIDER || 'pollinations' }}
           TTS_PROVIDER: ${{ secrets.TTS_PROVIDER }}
           TTS_VOICE: ${{ secrets.TTS_VOICE }}
           TTS_RATE: ${{ secrets.TTS_RATE }}

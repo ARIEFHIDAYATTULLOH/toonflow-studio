@@ -15,30 +15,65 @@ const BG_PROMPTS: Record<BackgroundId, string> = {
   kebun_organik: 'Stylized 3D low-poly sunny organic vegetable garden with raised soil beds, green leafy plants, tropical trees, cheerful cartoon rendering, vertical 9:16, no text, no characters',
 };
 
+export interface StoryBackgroundContext {
+  title?: string;
+  narration?: string;
+  niche?: string;
+  sceneIndex?: number;
+}
+
+function extractVisualCues(title = '', narration = ''): string {
+  const text = `${title} ${narration}`.toLowerCase();
+  const cues: string[] = [];
+  if (/kopi|kafe|espresso|ngopi|barista/.test(text)) cues.push('cozy colorful Indonesian coffee shop, espresso bar, warm cups of iced coffee');
+  if (/rumah|properti|cicil|kpr|hunian/.test(text)) cues.push('charming modern sunlit Indonesian house exterior, garden, bright sky');
+  if (/uang|dompet|gaji|hemat|nabung|investasi|boncos|keuangan|modal|untung/.test(text)) cues.push('bright cheerful cartoon financial room with golden coins, piggy bank, clean table');
+  if (/bawang|cabai|tomat|sayur|masak|dapur|makan|nasi|tempe|telur|gula|garam/.test(text)) cues.push('sunny Indonesian wooden kitchen counter with fresh ingredients, colorful bowls, herbs');
+  if (/air|minum|botol|sehat|tidur|olahraga|jantung|otak|tubuh|vitamin|dokter/.test(text)) cues.push('bright airy wellness room with plants, fresh water glass, morning sunlight');
+  if (/padi|sawah|gabah|pupuk|tani|panen|benih|bibit/.test(text)) cues.push('lush sunlit Indonesian terraced rice paddy field, tropical mountains, clear sky');
+  if (/ikan|lele|kolam|bioflok|tambak|ember/.test(text)) cues.push('bright backyard aquaculture pond with sparkling blue water and tropical plants');
+  if (/kebun|tanaman|pot|organik|buah|daun/.test(text)) cues.push('vibrant sunny organic garden with wooden raised beds and lush green plants');
+  if (/sains|kimia|reaksi|eksperimen|lab|fakta|unik|luar angkasa|planet|bumi|listrik/.test(text)) cues.push('colorful stylized cartoon science discovery studio with glowing soft lights');
+  if (/warung|toko|pasar|belanja|umkm|dagang|jualan/.test(text)) cues.push('lively colorful Indonesian street shop stall with stacked products and striped canopy');
+  if (/hp|ponsel|aplikasi|internet|ai|teknologi|laptop|komputer/.test(text)) cues.push('clean bright modern creative desk studio with soft neon blue accent lights');
+  if (cues.length === 0) return '';
+  return cues.slice(0, 2).join(', ');
+}
+
 export async function getOrGenerateAiBackground(
   bgId: BackgroundId,
   timeOfDay: TimeOfDay,
-  settings: AppSettings
+  settings: AppSettings,
+  storyContext?: StoryBackgroundContext
 ): Promise<string | undefined> {
   if (settings.bgProvider === 'procedural') return undefined;
 
-  const key = crypto
-    .createHash('md5')
-    .update(`${settings.bgProvider}_${bgId}_${timeOfDay}`)
-    .digest('hex');
+  const sceneCues = extractVisualCues(storyContext?.title, storyContext?.narration);
+  const actBucket = storyContext?.sceneIndex !== undefined ? Math.floor(storyContext.sceneIndex / 3) : 0;
+  const storySlug = (storyContext?.title || '').trim().toLowerCase().slice(0, 48);
+  const promptParts = [
+    sceneCues || BG_PROMPTS[bgId],
+    BG_PROMPTS[bgId],
+    `lighting: ${timeOfDay}`,
+    'colorful vibrant Pixar 3D cartoon style, clean open foreground floor for standing characters, vertical 9:16 composition, no text, no letters, no logo, no watermark, no people, no characters',
+  ];
+  const prompt = promptParts.filter(Boolean).join(', ');
+
+  const hashInput = `${settings.bgProvider}_${bgId}_${timeOfDay}_${storySlug}_act${actBucket}_${sceneCues}`;
+  const key = crypto.createHash('md5').update(hashInput).digest('hex');
+  const seed = parseInt(key.slice(0, 7), 16) % 999999;
   const cachePath = path.join(BG_CACHE_DIR, `${key}.png`);
-  if (fs.existsSync(cachePath) && fs.statSync(cachePath).size > 2000) {
+  if (fs.existsSync(cachePath) && fs.statSync(cachePath).size > 5000) {
     return cachePath;
   }
 
-  const prompt = `${BG_PROMPTS[bgId]}, lighting: ${timeOfDay}`;
-
   try {
     if (settings.bgProvider === 'pollinations') {
-      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=720&height=1280&nologo=true&seed=42`;
+      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=720&height=1280&nologo=true&seed=${seed}`;
       const res = await fetch(url, { signal: AbortSignal.timeout(25000) });
       if (!res.ok) throw new Error(`Pollinations ${res.status}`);
       const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length < 5000) throw new Error('Pollinations returned tiny/invalid image');
       fs.writeFileSync(cachePath, buf);
       return cachePath;
     }
