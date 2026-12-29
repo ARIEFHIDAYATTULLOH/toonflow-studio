@@ -102,6 +102,7 @@ jobs:
             git config user.email "actions@github.com"
             git add data/ci-topic-history.json
             git commit -m "chore: update ci topic history [skip ci]"
+            git pull --rebase origin main || true
             git push
           else
             echo "No topic history changes to commit."

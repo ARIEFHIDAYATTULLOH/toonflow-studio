@@ -168,8 +168,8 @@ Hindari topik yang sudah dipakai: ${avoidTitles.slice(0, 20).join('; ') || 'tida
 ${performanceHint ? `DATA PERFORMA CHANNEL: ${performanceHint}` : ''}
 
 ATURAN KETAT ALGORITMA VIEWER, LIKE, KOMEN & FOLLOW (WAJIB DIPATUHI):
-1. DURASI SWEET SPOT: Total kata narasi HARUS tepat 152 hingga 170 kata (agar saat dibaca kecepatan +12% durasinya 61–67 detik — lolos syarat TikTok Creator Rewards >60 detik SEKALIGUS sangat padat agar Average Percentage Viewed YouTube Shorts & TikTok tinggi).
-2. 10 ADEGAN DINAMIS (14–18 kata per adegan, TANPA basa-basi pembuka seperti "Halo guys" atau "Pernahkah kamu..."):
+1. DURASI SWEET SPOT: Total kata narasi HARUS tepat 168 hingga 185 kata (agar saat dibaca kecepatan +12% durasinya 62–68 detik — aman lolos syarat TikTok Creator Rewards >60 detik SEKALIGUS sangat padat agar Average Percentage Viewed YouTube Shorts & TikTok tinggi).
+2. 10 ADEGAN DINAMIS (16–19 kata per adegan, TANPA basa-basi pembuka seperti "Halo guys" atau "Pernahkah kamu..."):
    - Adegan 1 (HOOK 2 DETIK PERTAMA): Langsung lempar fakta kontras / konflik mengejutkan + OPEN LOOP! Contoh: "Jangan kaget! Ternyata..." atau "Banyak orang Indonesia masih salah besar soal..." agar orang berhenti scroll seketika.
    - Adegan 2–4: Bangun konflik lucu/mengejutkan antara Karakter A & B lalu masuk ke fakta inti yang bikin penasaran.
    - Adegan 5 (MID-VIDEO RE-HOOK): Sisipkan kalimat penahan retensi seperti "Tapi tunggu dulu, fakta nomor dua ini yang paling bikin melongo!" agar penonton tidak swipe di tengah.
@@ -190,7 +190,7 @@ Balas dengan JSON persis seperti struktur ini:
   "charB": { "name": "Nama B", "hat": "satu dari: ${hatList}", "outfit": "satu dari: ${outfitList}", "bodyColor": "#7C3AED" },
   "scenes": [
     {
-      "narration": "14-18 kata bahasa Indonesia natural, punchy, storytelling...",
+      "narration": "16-19 kata bahasa Indonesia natural, punchy, storytelling...",
       "background": "satu dari: ${bgList}",
       "timeOfDay": "pagi | siang | sore | malam",
       "cameraMotion": "zoom_in | zoom_out | pan_left | pan_right | static",
