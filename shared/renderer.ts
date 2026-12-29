@@ -621,34 +621,175 @@ function drawBackground(
   }
 
   if (bg === 'warung_umkm') {
+    // Distant hills & foliage behind the warung
+    ctx.fillStyle = '#15803D';
+    ctx.beginPath();
+    ctx.moveTo(-120, 860);
+    ctx.quadraticCurveTo(220, 740, 560, 845);
+    ctx.quadraticCurveTo(900, 750, 1220, 855);
+    ctx.lineTo(1220, 1260);
+    ctx.lineTo(-120, 1260);
+    ctx.closePath();
+    ctx.fill();
+
+    // Grass strip
     ctx.fillStyle = '#10B981';
-    ctx.fillRect(-120, 820, LOGICAL_W + 240, 420);
-    // Warung stall
+    ctx.fillRect(-120, 860, LOGICAL_W + 240, 380);
+    drawPalmTree(ctx, 110, 910, 0.85, t, 2);
+    drawPalmTree(ctx, 985, 920, 0.82, t, 5);
+
+    // Warung stall with depth & products
     ctx.save();
     ctx.translate(540, 820);
-    ctx.fillStyle = '#FEF3C7';
-    ctx.fillRect(-350, -140, 700, 460);
-    // Striped awning
-    for (let i = 0; i < 8; i++) {
-      ctx.fillStyle = i % 2 === 0 ? '#DC2626' : '#FFFFFF';
-      ctx.fillRect(-380 + i * 95, -210, 95, 85);
-    }
-    // Sign
-    ctx.fillStyle = '#1E3A8A';
-    drawRoundedRect(ctx, -230, -290, 460, 72, 14);
+    // Stall drop shadow on ground
+    ctx.fillStyle = 'rgba(15,23,42,0.18)';
+    ctx.beginPath();
+    ctx.ellipse(0, 405, 390, 28, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    // Main wall with warm gradient
+    const wallGrad = ctx.createLinearGradient(0, -140, 0, 260);
+    wallGrad.addColorStop(0, '#FFFBEB');
+    wallGrad.addColorStop(1, '#FDE68A');
+    ctx.fillStyle = wallGrad;
+    ctx.strokeStyle = '#92400E';
+    ctx.lineWidth = 6;
+    drawRoundedRect(ctx, -350, -140, 700, 460, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // Interior shelves & jars/bottles
+    ctx.fillStyle = '#78350F';
+    ctx.fillRect(-300, -10, 600, 16);
+    ctx.fillRect(-300, 95, 600, 16);
+    const jarColors = ['#EF4444', '#3B82F6', '#22C55E', '#F97316', '#A855F7', '#06B6D4', '#EAB308'];
+    for (let i = 0; i < 7; i++) {
+      const jx = -255 + i * 82;
+      // Top shelf jars
+      ctx.fillStyle = jarColors[i % jarColors.length];
+      drawRoundedRect(ctx, jx, -62, 42, 52, 8);
+      ctx.fill();
+      ctx.fillStyle = '#1E293B';
+      ctx.fillRect(jx + 4, -70, 34, 10);
+      // Lower shelf coffee cups / boxes
+      ctx.fillStyle = i % 2 === 0 ? '#78350F' : '#F59E0B';
+      drawRoundedRect(ctx, jx + 4, 48, 36, 47, 6);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(jx + 8, 60, 28, 12);
+    }
+
+    // Hanging sachet row just below scalloped awning
+    for (let i = 0; i < 9; i++) {
+      const sx = -290 + i * 70;
+      const sway = Math.sin(t * 2 + i * 0.6) * 2.5;
+      ctx.fillStyle = i % 2 === 0 ? '#DC2626' : '#D97706';
+      drawRoundedRect(ctx, sx + sway, -86, 28, 38, 4);
+      ctx.fill();
+      ctx.fillStyle = '#FEF08A';
+      ctx.fillRect(sx + 4 + sway, -76, 20, 10);
+    }
+
+    // Striped awning with shadow & scalloped bottom edge
+    ctx.fillStyle = 'rgba(0,0,0,0.16)';
+    ctx.fillRect(-372, -124, 744, 16);
+    for (let i = 0; i < 8; i++) {
+      const ax = -380 + i * 95;
+      ctx.fillStyle = i % 2 === 0 ? '#DC2626' : '#FFFFFF';
+      ctx.fillRect(ax, -210, 95, 82);
+      ctx.beginPath();
+      ctx.arc(ax + 47.5, -128, 47.5, 0, Math.PI);
+      ctx.fill();
+    }
+
+    // Sign board with border & highlight
+    ctx.fillStyle = '#1E3A8A';
+    ctx.strokeStyle = '#FACC15';
+    ctx.lineWidth = 5;
+    drawRoundedRect(ctx, -235, -296, 470, 76, 16);
+    ctx.fill();
+    ctx.stroke();
     ctx.fillStyle = '#FACC15';
     ctx.font = `900 36px ${FONT_BLACK}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('WARUNG MAJU JAYA', 0, -254);
-    // Counter
-    ctx.fillStyle = '#B45309';
-    ctx.fillRect(-350, 200, 700, 120);
+    ctx.fillText('WARUNG MAJU JAYA', 0, -258);
+
+    // Wooden counter with top lip & vertical slats
+    const counterGrad = ctx.createLinearGradient(0, 195, 0, 325);
+    counterGrad.addColorStop(0, '#D97706');
+    counterGrad.addColorStop(1, '#78350F');
+    ctx.fillStyle = counterGrad;
+    ctx.fillRect(-356, 200, 712, 125);
+    ctx.fillStyle = '#FDE68A';
+    ctx.fillRect(-364, 190, 728, 18);
+    ctx.strokeStyle = 'rgba(69,26,3,0.35)';
+    ctx.lineWidth = 4;
+    for (let s = -300; s <= 300; s += 60) {
+      ctx.beginPath();
+      ctx.moveTo(s, 210);
+      ctx.lineTo(s, 322);
+      ctx.stroke();
+    }
+
+    // Two small coffee cups resting on counter
+    for (const cupX of [-120, 110]) {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = '#78350F';
+      ctx.lineWidth = 3;
+      drawRoundedRect(ctx, cupX, 152, 34, 38, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#92400E';
+      ctx.fillRect(cupX + 4, 164, 26, 14);
+    }
     ctx.restore();
-    // Pavement
-    ctx.fillStyle = '#CBD5E1';
+
+    // Sidewalk curb + textured paving tiles (fills bottom third cleanly)
+    const paveGrad = ctx.createLinearGradient(0, 1220, 0, 1920);
+    paveGrad.addColorStop(0, '#E2E8F0');
+    paveGrad.addColorStop(0.45, '#CBD5E1');
+    paveGrad.addColorStop(1, '#94A3B8');
+    ctx.fillStyle = paveGrad;
     ctx.fillRect(-120, 1220, LOGICAL_W + 240, 820);
+
+    // Curb edge
+    ctx.fillStyle = '#64748B';
+    ctx.fillRect(-120, 1214, LOGICAL_W + 240, 18);
+    ctx.fillStyle = '#F8FAFC';
+    for (let k = -80; k < LOGICAL_W + 120; k += 160) {
+      ctx.fillRect(k, 1214, 80, 18);
+    }
+
+    // Perspective paving lines
+    ctx.strokeStyle = 'rgba(71,85,105,0.22)';
+    ctx.lineWidth = 3;
+    for (let row = 0; row < 6; row++) {
+      const py = 1280 + row * 115;
+      ctx.beginPath();
+      ctx.moveTo(-120, py);
+      ctx.lineTo(LOGICAL_W + 120, py);
+      ctx.stroke();
+      const offset = (row % 2) * 90;
+      for (let px = -90 + offset; px < LOGICAL_W + 120; px += 180) {
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px + (px - 540) * 0.08, py + 115);
+        ctx.stroke();
+      }
+    }
+
+    // Subtle foreground greenery accents on far edges
+    ctx.fillStyle = '#15803D';
+    ctx.beginPath();
+    ctx.arc(40, 1880, 110, 0, Math.PI * 2);
+    ctx.arc(1050, 1890, 120, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#22C55E';
+    ctx.beginPath();
+    ctx.arc(85, 1910, 75, 0, Math.PI * 2);
+    ctx.arc(990, 1920, 80, 0, Math.PI * 2);
+    ctx.fill();
     return;
   }
 
@@ -1146,19 +1287,26 @@ function drawProp(ctx: any, prop: PropId, t: number): void {
   } else if (prop === 'koin_rp') {
     for (let i = 0; i < 5; i++) {
       const cp = (t * 0.65 + i * 0.2) % 1;
-      const cx = 300 + i * 120;
-      const cy = 960 - cp * 260;
+      const spread = (i - 2) * 58;
+      const cx = 540 + spread + Math.sin(t * 2.4 + i) * 14;
+      const cy = 795 - cp * 210;
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.globalAlpha = 1 - Math.abs(cp - 0.5) * 1.6;
+      ctx.globalAlpha = Math.max(0.25, 1 - Math.abs(cp - 0.5) * 1.5);
       ctx.fillStyle = '#FACC15';
       ctx.strokeStyle = '#A16207';
-      ctx.lineWidth = 7;
+      ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.arc(0, 0, 42, 0, Math.PI * 2);
-      ctx.fill(); ctx.stroke();
+      ctx.arc(0, 0, 34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Subtle top-left glint highlight
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.beginPath();
+      ctx.ellipse(-10, -12, 10, 5, -0.6, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = '#713F12';
-      ctx.font = `900 32px ${FONT_BLACK}`;
+      ctx.font = `900 26px ${FONT_BLACK}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('Rp', 0, 2);
