@@ -104,18 +104,45 @@ function parseStrictJson(rawText: string): any {
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/i, '')
     .trim();
-  return JSON.parse(cleaned);
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start === -1 || end === -1 || end <= start) {
+      throw new Error('Response does not contain a JSON object');
+    }
+    const sliced = cleaned
+      .slice(start, end + 1)
+      .replace(/,\s*([}\]])/g, '$1');
+    return JSON.parse(sliced);
+  }
 }
 
 async function callGeminiJson(prompt: string, apiKey: string): Promise<any> {
-  const { text, modelUsed } = await callGeminiGenerateText({
-    apiKey,
-    prompt,
-    temperature: 0.9,
-    responseMimeType: 'application/json',
-  });
-  console.log(`[ideaGenerator] Gemini storyboard generated with model: ${modelUsed}`);
-  return parseStrictJson(text);
+  let lastErr: Error | null = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const { text, modelUsed } = await callGeminiGenerateText({
+      apiKey,
+      prompt:
+        attempt === 1
+          ? prompt
+          : `${prompt}\n\nPENTING: Balas HANYA objek JSON valid standar (semua nama properti dan string wajib memakai tanda kutip ganda ", tanpa koma berlebih).`,
+      temperature: attempt === 1 ? 0.85 : 0.4,
+      responseMimeType: 'application/json',
+    });
+    try {
+      const parsed = parseStrictJson(text);
+      console.log(`[ideaGenerator] Gemini storyboard generated with model: ${modelUsed} (attempt ${attempt})`);
+      return parsed;
+    } catch (err) {
+      lastErr = err as Error;
+      console.warn(
+        `[ideaGenerator] Gemini JSON parse failed (attempt ${attempt}, model ${modelUsed}): ${lastErr.message}`
+      );
+    }
+  }
+  throw lastErr || new Error('Gemini returned invalid JSON after 2 attempts');
 }
 
 async function callOpenAiJson(prompt: string, apiKey: string): Promise<any> {
