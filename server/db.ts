@@ -100,7 +100,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   openaiApiKey: '',
   bgProvider: 'procedural',
   ttsProvider: 'edge',
-  ttsVoice: 'id-ID-ArdiNeural',
+  ttsVoice: 'id-ID-GadisNeural',
   ttsRate: '+12%',
   elevenlabsApiKey: '',
   elevenlabsVoiceId: 'pNInz6obpgDQGcFmaJgB',

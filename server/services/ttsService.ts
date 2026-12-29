@@ -125,6 +125,22 @@ async function synthesizeEdgeTtsOnce(
   }
 }
 
+const edgeVoiceCooldownUntil = new Map<string, number>();
+
+function isEdgeVoiceInCooldown(voice: string): boolean {
+  const until = edgeVoiceCooldownUntil.get(voice);
+  if (!until) return false;
+  if (Date.now() >= until) {
+    edgeVoiceCooldownUntil.delete(voice);
+    return false;
+  }
+  return true;
+}
+
+function markEdgeVoiceCooldown(voice: string, durationMs = 10 * 60 * 1000): void {
+  edgeVoiceCooldownUntil.set(voice, Date.now() + durationMs);
+}
+
 async function synthesizeEdgeTts(
   text: string,
   outMp3Path: string,
@@ -132,18 +148,19 @@ async function synthesizeEdgeTts(
   rate: string
 ): Promise<void> {
   let lastErr: Error | null = null;
-  for (let attempt = 1; attempt <= 4; attempt++) {
+  for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       await synthesizeEdgeTtsOnce(text, outMp3Path, voice, rate);
       return;
     } catch (err) {
       lastErr = err as Error;
-      if (attempt < 4) {
-        await new Promise((r) => setTimeout(r, 900 * attempt));
+      if (attempt < 2) {
+        await new Promise((r) => setTimeout(r, 800 * attempt));
       }
     }
   }
-  throw lastErr || new Error('Edge TTS gagal setelah 4 percobaan');
+  markEdgeVoiceCooldown(voice);
+  throw lastErr || new Error('Edge TTS gagal setelah 2 percobaan');
 }
 
 function splitForGoogleTts(text: string, maxLen = 175): string[] {
@@ -300,6 +317,7 @@ export async function synthesizeSceneAudio(
 
   let audioPath = mp3Path;
   let providerUsed: string = settings.ttsProvider;
+  let triedAltVoice = false;
 
   try {
     if (settings.ttsProvider === 'elevenlabs' && settings.elevenlabsApiKey) {
@@ -316,15 +334,24 @@ export async function synthesizeSceneAudio(
       if (sceneIndex > 0) {
         await new Promise((r) => setTimeout(r, 450));
       }
-      await synthesizeEdgeTts(text, mp3Path, settings.ttsVoice, settings.ttsRate);
-      providerUsed = 'edge';
+      const primaryVoice = settings.ttsVoice || 'id-ID-GadisNeural';
+      const altVoice =
+        primaryVoice === 'id-ID-GadisNeural' ? 'id-ID-ArdiNeural' : 'id-ID-GadisNeural';
+      const chosenVoice = isEdgeVoiceInCooldown(primaryVoice) ? altVoice : primaryVoice;
+      triedAltVoice = chosenVoice === altVoice;
+      await synthesizeEdgeTts(text, mp3Path, chosenVoice, settings.ttsRate);
+      providerUsed = triedAltVoice ? 'edge_alt_sticky' : 'edge';
     }
   } catch (err) {
     console.warn(`[ttsService] Primary (${settings.ttsProvider}) failed on scene ${sceneIndex}: ${(err as Error).message}`);
     try {
       // Try alternate neural Edge voice once before falling back to Google TTS
+      const primaryVoice = settings.ttsVoice || 'id-ID-GadisNeural';
       const altVoice =
-        settings.ttsVoice === 'id-ID-GadisNeural' ? 'id-ID-ArdiNeural' : 'id-ID-GadisNeural';
+        primaryVoice === 'id-ID-GadisNeural' ? 'id-ID-ArdiNeural' : 'id-ID-GadisNeural';
+      if (triedAltVoice || isEdgeVoiceInCooldown(altVoice)) {
+        throw new Error(`Alternate Edge voice ${altVoice} unavailable`);
+      }
       await synthesizeEdgeTtsOnce(text, mp3Path, altVoice, settings.ttsRate);
       audioPath = mp3Path;
       providerUsed = 'edge_alt_fallback';
