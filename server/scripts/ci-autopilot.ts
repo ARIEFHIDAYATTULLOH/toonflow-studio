@@ -78,21 +78,40 @@ function hydrateEnvSettings(): void {
     }
   }
 
-  // Hydrate real affiliate link if provided via GitHub Secrets
+  // Hydrate real affiliate link if provided via GitHub Secrets — locked to matching niche
+  // so e.g. a Benih Padi link never leaks onto keuangan/kesehatan/fakta_unik videos.
   if (env.AFFILIATE_URL && env.AFFILIATE_URL.trim()) {
     const validNiches: NicheId[] = ['pertanian', 'kesehatan', 'keuangan', 'fakta_unik'];
-    const targetNiche = validNiches.includes(env.TARGET_NICHE as NicheId)
-      ? (env.TARGET_NICHE as NicheId)
-      : getTodayNiche();
-    saveAffiliate({
-      id: 'ci-default-affiliate',
-      name: env.AFFILIATE_NAME?.trim() || 'Produk Rekomendasi Pilihan',
-      niche: targetNiche,
-      url: env.AFFILIATE_URL.trim(),
-      ctaTemplate: env.AFFILIATE_CTA?.trim() || 'Rekomendasi produk cek link di sini:',
-      estimatedCommissionRp: 8500,
-      active: true,
-    });
+    const affName = env.AFFILIATE_NAME?.trim() || 'Produk Rekomendasi Pilihan';
+    const affUrl = env.AFFILIATE_URL.trim();
+    const combined = `${affName} ${affUrl}`.toLowerCase();
+
+    let affiliateNiche: NicheId | null = null;
+    if (env.AFFILIATE_NICHE && validNiches.includes(env.AFFILIATE_NICHE.trim().toLowerCase() as NicheId)) {
+      affiliateNiche = env.AFFILIATE_NICHE.trim().toLowerCase() as NicheId;
+    } else if (/padi|benih|bibit|pupuk|tani|kebun|tanam|hidroponik|bioflok|ikan|lele|pestisida/.test(combined)) {
+      affiliateNiche = 'pertanian';
+    } else if (/vitamin|kesehatan|madu|herbal|nutrisi|diet|suplemen|minuman|teh|kopi/.test(combined)) {
+      affiliateNiche = 'kesehatan';
+    } else if (/buku|keuangan|investasi|dompet|tabung|finansial|bisnis|umkm/.test(combined)) {
+      affiliateNiche = 'keuangan';
+    } else if (validNiches.includes(env.TARGET_NICHE as NicheId)) {
+      affiliateNiche = env.TARGET_NICHE as NicheId;
+    } else {
+      affiliateNiche = getTodayNiche();
+    }
+
+    if (affiliateNiche) {
+      saveAffiliate({
+        id: 'ci-default-affiliate',
+        name: affName,
+        niche: affiliateNiche,
+        url: affUrl,
+        ctaTemplate: env.AFFILIATE_CTA?.trim() || 'Rekomendasi produk cek link di sini:',
+        estimatedCommissionRp: 8500,
+        active: true,
+      });
+    }
   }
 }
 
