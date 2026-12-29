@@ -118,7 +118,12 @@ export async function renderProjectVideo(project: VideoProject): Promise<VideoPr
     if (settings.bgProvider !== 'procedural') {
       for (let i = 0; i < project.scenes.length; i++) {
         const s = project.scenes[i];
-        const bgFile = await getOrGenerateAiBackground(s.background, s.timeOfDay, settings);
+        const bgFile = await getOrGenerateAiBackground(s.background, s.timeOfDay, settings, {
+          title: project.title,
+          narration: s.narration,
+          niche: project.niche,
+          sceneIndex: i,
+        });
         if (bgFile && fs.existsSync(bgFile)) {
           try {
             aiBgImages.set(i, await loadImage(bgFile));

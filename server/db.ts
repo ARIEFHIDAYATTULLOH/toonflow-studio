@@ -98,7 +98,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   textProvider: 'local',
   geminiApiKey: '',
   openaiApiKey: '',
-  bgProvider: 'procedural',
+  bgProvider: 'pollinations',
   ttsProvider: 'edge',
   ttsVoice: 'id-ID-GadisNeural',
   ttsRate: '+12%',
