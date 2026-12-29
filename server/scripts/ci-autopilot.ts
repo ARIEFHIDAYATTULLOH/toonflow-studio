@@ -165,6 +165,46 @@ async function main() {
     console.log(`[CI] [${l.platform.toUpperCase()}] ${l.status}: ${l.message}`);
   }
 
+  // 7b. Sync rotated TikTok tokens back to GitHub Secrets if SECRETS_SYNC_TOKEN is configured
+  const latestSettings = (await import('../db.js')).getSettings();
+  const tiktokAccessRotated =
+    Boolean(latestSettings.tiktokAccessToken) &&
+    latestSettings.tiktokAccessToken !== (process.env.TIKTOK_ACCESS_TOKEN || '');
+  const tiktokRefreshRotated =
+    Boolean(latestSettings.tiktokRefreshToken) &&
+    latestSettings.tiktokRefreshToken !== (process.env.TIKTOK_REFRESH_TOKEN || '');
+  if ((tiktokAccessRotated || tiktokRefreshRotated) && process.env.GITHUB_REPOSITORY) {
+    const syncToken = process.env.SECRETS_SYNC_TOKEN || '';
+    if (syncToken) {
+      const { execFileSync } = await import('node:child_process');
+      const repo = process.env.GITHUB_REPOSITORY;
+      const syncEnv = { ...process.env, GH_TOKEN: syncToken };
+      try {
+        if (tiktokAccessRotated) {
+          execFileSync('gh', ['secret', 'set', 'TIKTOK_ACCESS_TOKEN', '-R', repo], {
+            input: latestSettings.tiktokAccessToken,
+            env: syncEnv,
+            stdio: ['pipe', 'ignore', 'pipe'],
+          });
+        }
+        if (tiktokRefreshRotated) {
+          execFileSync('gh', ['secret', 'set', 'TIKTOK_REFRESH_TOKEN', '-R', repo], {
+            input: latestSettings.tiktokRefreshToken,
+            env: syncEnv,
+            stdio: ['pipe', 'ignore', 'pipe'],
+          });
+        }
+        console.log('[CI] [TIKTOK] Token baru hasil rotasi berhasil disinkronkan ke GitHub Secrets.');
+      } catch (err) {
+        console.warn(`[CI] [TIKTOK] Gagal menyinkronkan token hasil rotasi ke GitHub Secrets: ${(err as Error).message}`);
+      }
+    } else {
+      console.warn(
+        '[CI] [TIKTOK] Token TikTok mengalami rotasi, tetapi SECRETS_SYNC_TOKEN belum diset sehingga token baru tidak tersimpan untuk run berikutnya.'
+      );
+    }
+  }
+
   // 8. Persist used topic to git-tracked JSON
   history.push({
     niche: rendered.niche,
