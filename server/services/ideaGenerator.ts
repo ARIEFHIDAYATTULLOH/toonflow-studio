@@ -371,11 +371,37 @@ export async function generateProjectFromIdea(options: {
   };
 }
 
+const RECURRING_CAST: Record<
+  NicheId,
+  {
+    charA: { name: string; hat: HatStyle; outfit: OutfitStyle; bodyColor: string };
+    charB: { name: string; hat: HatStyle; outfit: OutfitStyle; bodyColor: string };
+  }
+> = {
+  pertanian: {
+    charA: { name: 'Pak Slamet', hat: 'caping', outfit: 'petani', bodyColor: '#16A34A' },
+    charB: { name: 'Mas Budi', hat: 'peci', outfit: 'sarung', bodyColor: '#7C3AED' },
+  },
+  keuangan: {
+    charA: { name: 'Pak Dedi', hat: 'kacamata', outfit: 'kemeja', bodyColor: '#2563EB' },
+    charB: { name: 'Mas Raka', hat: 'none', outfit: 'kaos', bodyColor: '#7C3AED' },
+  },
+  kesehatan: {
+    charA: { name: 'Bu Sari', hat: 'bandana', outfit: 'apron', bodyColor: '#0D9488' },
+    charB: { name: 'Mas Andi', hat: 'none', outfit: 'kaos', bodyColor: '#F97316' },
+  },
+  fakta_unik: {
+    charA: { name: 'Prof. Tono', hat: 'kacamata', outfit: 'jas', bodyColor: '#4F46E5' },
+    charB: { name: 'Dina', hat: 'none', outfit: 'kemeja', bodyColor: '#EC4899' },
+  },
+};
+
 function sanitizeAiTemplate(raw: any, niche: NicheId, src: string): TopicTemplate {
   const safeScenes = Array.isArray(raw?.scenes) ? raw.scenes.slice(0, 12) : [];
   if (safeScenes.length < 4) {
     throw new Error(`${src} returned too few scenes`);
   }
+  const cast = RECURRING_CAST[niche] || RECURRING_CAST.pertanian;
   return {
     key: `${src}_${Date.now()}`,
     niche,
@@ -386,18 +412,8 @@ function sanitizeAiTemplate(raw: any, niche: NicheId, src: string): TopicTemplat
     hashtags: Array.isArray(raw.hashtags) ? raw.hashtags.map((h: any) => (String(h).startsWith('#') ? String(h) : `#${h}`)) : ['#ceritaanimasi', '#edukasi'],
     ctaQuestion: String(raw.ctaQuestion || 'Bagaimana pendapatmu? Tulis di komentar ya!'),
     estimatedViews: '150K – 600K',
-    charA: {
-      name: String(raw.charA?.name || 'Pak Slamet'),
-      hat: pickValid(raw.charA?.hat, VALID_HATS, 'caping'),
-      outfit: pickValid(raw.charA?.outfit, VALID_OUTFITS, 'petani'),
-      bodyColor: String(raw.charA?.bodyColor || '#16A34A'),
-    },
-    charB: {
-      name: String(raw.charB?.name || 'Juragan Ipul'),
-      hat: pickValid(raw.charB?.hat, VALID_HATS, 'peci'),
-      outfit: pickValid(raw.charB?.outfit, VALID_OUTFITS, 'sarung'),
-      bodyColor: String(raw.charB?.bodyColor || '#7C3AED'),
-    },
+    charA: cast.charA,
+    charB: cast.charB,
     scenes: safeScenes.map((s: any, idx: number) => ({
       narration: String(s.narration || '').trim(),
       background: pickValid(s.background, VALID_BGS, 'sawah_desa'),
