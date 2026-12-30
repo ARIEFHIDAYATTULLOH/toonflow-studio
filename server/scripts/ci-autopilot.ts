@@ -184,12 +184,20 @@ async function main() {
   }
 
   // 5. Generate draft storyboard (guided by real channel performance when available)
+  const episodeNumber = history.filter((h) => h.niche === niche).length + 1;
+  const nicheLabelMap: Record<NicheId, string> = {
+    pertanian: 'Tani Cerdas',
+    keuangan: 'Dompet Pintar',
+    kesehatan: 'Hidup Sehat',
+    fakta_unik: 'Fakta Unik',
+  };
   const draft = await generateProjectFromIdea({
     niche,
     performanceHint: ytPerf.ok ? ytPerf.winningPromptHint : undefined,
   });
+  draft.description = `📺 Seri ${nicheLabelMap[niche]} — EP ${episodeNumber}\n${draft.description}`;
   saveProject(draft);
-  console.log(`[CI] Draft dibuat: "${draft.title}" (${draft.scenes.length} adegan)`);
+  console.log(`[CI] Draft dibuat (EP ${episodeNumber}): "${draft.title}" (${draft.scenes.length} adegan)`);
 
   // 6. Render 1080x1920 30fps HD MP4 + thumbnail
   const rendered = await renderProjectVideo(draft);

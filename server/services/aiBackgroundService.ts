@@ -43,13 +43,31 @@ function extractVisualCues(title = '', narration = ''): string {
 let pollinationsCooldownUntil = 0;
 let lastPollinationsCallAt = 0;
 
+function resolveCuratedBankFallback(bgId: BackgroundId, niche?: string): string | undefined {
+  const bankDir = path.resolve(process.cwd(), 'server/assets/backgrounds');
+  let key = 'pertanian';
+  if (niche === 'pertanian' || niche === 'keuangan' || niche === 'kesehatan' || niche === 'fakta_unik') {
+    key = niche;
+  } else if (bgId === 'warung_umkm' || bgId === 'pos_ronda') {
+    key = 'keuangan';
+  } else if (bgId === 'dapur_nutrisi') {
+    key = 'kesehatan';
+  } else if (bgId === 'lab_sains') {
+    key = 'fakta_unik';
+  }
+  const candidate = path.join(bankDir, `${key}.jpg`);
+  return fs.existsSync(candidate) ? candidate : undefined;
+}
+
 export async function getOrGenerateAiBackground(
   bgId: BackgroundId,
   timeOfDay: TimeOfDay,
   settings: AppSettings,
   storyContext?: StoryBackgroundContext
 ): Promise<string | undefined> {
-  if (settings.bgProvider === 'procedural') return undefined;
+  if (settings.bgProvider === 'procedural') {
+    return resolveCuratedBankFallback(bgId, storyContext?.niche);
+  }
 
   const sceneCues = extractVisualCues(storyContext?.title, storyContext?.narration);
   const actBucket = storyContext?.sceneIndex !== undefined ? Math.floor(storyContext.sceneIndex / 4) : 0;
@@ -75,7 +93,7 @@ export async function getOrGenerateAiBackground(
   try {
     if (settings.bgProvider === 'pollinations') {
       if (Date.now() < pollinationsCooldownUntil) {
-        return undefined;
+        return resolveCuratedBankFallback(bgId, storyContext?.niche);
       }
       const elapsed = Date.now() - lastPollinationsCallAt;
       if (elapsed < 1800) {
@@ -136,8 +154,8 @@ export async function getOrGenerateAiBackground(
       }
     }
   } catch (err) {
-    console.warn(`[aiBackgroundService] ${settings.bgProvider} failed (${bgId}): ${(err as Error).message}. Falling back to procedural 2.5D.`);
+    console.warn(`[aiBackgroundService] ${settings.bgProvider} failed (${bgId}): ${(err as Error).message}. Falling back to curated 3D bank.`);
   }
 
-  return undefined;
+  return resolveCuratedBankFallback(bgId, storyContext?.niche);
 }
