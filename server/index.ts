@@ -57,6 +57,16 @@ function maskSettings(s: ReturnType<typeof getSettings>) {
   };
 }
 
+// Public health probe for uptime monitoring (zero sensitive data)
+app.get('/api/health', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    status: 'ok',
+    app: 'toonflow-studio',
+    timestamp: new Date().toISOString(),
+  });
+});
+
 // Dashboard overview
 app.get('/api/dashboard', (_req, res) => {
   const projects = listProjects();
