@@ -196,14 +196,14 @@ ${performanceHint ? `DATA PERFORMA CHANNEL: ${performanceHint}` : ''}
 
 ATURAN KETAT ALGORITMA VIEWER, LIKE, KOMEN & FOLLOW (WAJIB DIPATUHI):
 1. DURASI SWEET SPOT: Total kata narasi HARUS tepat 168 hingga 185 kata (agar saat dibaca kecepatan +12% durasinya 62–68 detik — aman lolos syarat TikTok Creator Rewards >60 detik SEKALIGUS sangat padat agar Average Percentage Viewed YouTube Shorts & TikTok tinggi).
-2. 10 ADEGAN DINAMIS (16–19 kata per adegan, TANPA basa-basi pembuka seperti "Halo guys" atau "Pernahkah kamu..."):
-   - Adegan 1 (HOOK 2 DETIK PERTAMA): Langsung lempar fakta kontras / konflik mengejutkan + OPEN LOOP! Contoh: "Jangan kaget! Ternyata..." atau "Banyak orang Indonesia masih salah besar soal..." agar orang berhenti scroll seketika.
+2. 10 ADEGAN DINAMIS (16–19 kata per adegan, TANPA basa-basi pembuka seperti "Halo guys" atau "Pernahkah kamu..." atau kalimat umum seperti "Banyak orang Indonesia tidak sadar..."):
+   - Adegan 1 (HOOK 2 DETIK PERTAMA — WAJIB 2 KARAKTER): Langsung lempar angka spesifik / situasi nyata sehari-hari + konflik mengejutkan! Contoh: "Cuma Rp49 ribu per bulan katanya, tapi pas tanggal 25 langsung boncos!" atau "Saldo tinggal Rp12 ribu, gajian masih seminggu lagi!" WAJIB set "showB": true di Adegan 1 agar thumbnail & pembuka menampilkan 2 karakter saling bereaksi.
    - Adegan 2–4: Bangun konflik lucu/mengejutkan antara Karakter A & B lalu masuk ke fakta inti yang bikin penasaran.
    - Adegan 5 (MID-VIDEO RE-HOOK): Sisipkan kalimat penahan retensi seperti "Tapi tunggu dulu, fakta nomor dua ini yang paling bikin melongo!" agar penonton tidak swipe di tengah.
    - Adegan 6–8: Berikan payoff/trik praktis bernilai tinggi yang bikin penonton ingin LIKE & SIMPAN (SAVE).
    - Adegan 9: Dampak nyata / hasil mengejutkan + ajakan singkat simpan/bagikan ke keluarga/teman.
    - Adegan 10 (DEBAT CTA + SUBSCRIBE/FOLLOW): Wajib ajukan pertanyaan pilihan mudah A vs B ("Kalau kamu tim A atau tim B? Tulis di komentar!") + ajakan follow/subscribe untuk episode seru besok.
-3. HOOK TEXT: Maksimal 7 kata HURUF BESAR, kontras tajam, memancing klik & rasa ingin tahu tinggi.
+3. HOOK TEXT: Maksimal 7 kata HURUF BESAR, kontras tajam, WAJIB AKURAT & SESUAI TOPIK JUDUL (jangan melenceng/menyinggung topik lain yang tidak ada di cerita, misalnya jangan bawa kata "jomblo" bila ceritanya soal paylater/tabungan).
 4. HASHTAGS: Berikan 6–8 hashtag SEO Indonesia campuran (tag niche + #ceritaanimasi + #edukasi + #faktamenarik + #animasiindonesia).
 
 Balas dengan JSON persis seperti struktur ini:
