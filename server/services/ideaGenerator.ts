@@ -398,7 +398,7 @@ function sanitizeAiTemplate(raw: any, niche: NicheId, src: string): TopicTemplat
       outfit: pickValid(raw.charB?.outfit, VALID_OUTFITS, 'sarung'),
       bodyColor: String(raw.charB?.bodyColor || '#7C3AED'),
     },
-    scenes: safeScenes.map((s: any) => ({
+    scenes: safeScenes.map((s: any, idx: number) => ({
       narration: String(s.narration || '').trim(),
       background: pickValid(s.background, VALID_BGS, 'sawah_desa'),
       timeOfDay: pickValid(s.timeOfDay, VALID_TIMES, 'siang'),
@@ -411,7 +411,7 @@ function sanitizeAiTemplate(raw: any, niche: NicheId, src: string): TopicTemplat
       aExpr: pickValid(s.aExpr, VALID_EXPRS, 'normal'),
       bPose: pickValid(s.bPose, VALID_POSES, 'berdiri'),
       bExpr: pickValid(s.bExpr, VALID_EXPRS, 'normal'),
-      showB: Boolean(s.showB),
+      showB: idx === 0 ? true : Boolean(s.showB),
     })),
   };
 }
