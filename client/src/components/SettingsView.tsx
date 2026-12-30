@@ -49,28 +49,40 @@ export function SettingsView({ onSaved }: { onSaved: () => void }) {
   };
 
   const handleCopyGithubSecrets = async () => {
+    let latest = s;
+    try {
+      const res = await fetch('/api/settings', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.settings) {
+          latest = data.settings;
+        }
+      }
+    } catch {
+      // fallback to current state if offline
+    }
     const lines = [
-      `CHANNEL_HANDLE=${s.channelHandle}`,
-      `TEXT_PROVIDER=${s.textProvider}`,
-      `BG_PROVIDER=${s.bgProvider}`,
-      `TTS_PROVIDER=${s.ttsProvider}`,
-      `TTS_VOICE=${s.ttsVoice}`,
-      `TTS_RATE=${s.ttsRate}`,
-      s.geminiApiKey ? `GEMINI_API_KEY=${s.geminiApiKey}` : '',
-      s.openaiApiKey ? `OPENAI_API_KEY=${s.openaiApiKey}` : '',
-      s.elevenlabsApiKey ? `ELEVENLABS_API_KEY=${s.elevenlabsApiKey}` : '',
-      s.youtubeClientId ? `YOUTUBE_CLIENT_ID=${s.youtubeClientId}` : '',
-      s.youtubeClientSecret ? `YOUTUBE_CLIENT_SECRET=${s.youtubeClientSecret}` : '',
-      s.youtubeRefreshToken ? `YOUTUBE_REFRESH_TOKEN=${s.youtubeRefreshToken}` : '',
-      s.tiktokClientKey ? `TIKTOK_CLIENT_KEY=${s.tiktokClientKey}` : '',
-      s.tiktokClientSecret ? `TIKTOK_CLIENT_SECRET=${s.tiktokClientSecret}` : '',
-      s.tiktokAccessToken ? `TIKTOK_ACCESS_TOKEN=${s.tiktokAccessToken}` : '',
-      s.tiktokRefreshToken ? `TIKTOK_REFRESH_TOKEN=${s.tiktokRefreshToken}` : '',
-      `TIKTOK_POST_MODE=${s.tiktokPostMode}`,
+      `CHANNEL_HANDLE=${latest.channelHandle}`,
+      `TEXT_PROVIDER=${latest.textProvider}`,
+      `BG_PROVIDER=${latest.bgProvider}`,
+      `TTS_PROVIDER=${latest.ttsProvider}`,
+      `TTS_VOICE=${latest.ttsVoice}`,
+      `TTS_RATE=${latest.ttsRate}`,
+      latest.geminiApiKey ? `GEMINI_API_KEY=${latest.geminiApiKey}` : '',
+      latest.openaiApiKey ? `OPENAI_API_KEY=${latest.openaiApiKey}` : '',
+      latest.elevenlabsApiKey ? `ELEVENLABS_API_KEY=${latest.elevenlabsApiKey}` : '',
+      latest.youtubeClientId ? `YOUTUBE_CLIENT_ID=${latest.youtubeClientId}` : '',
+      latest.youtubeClientSecret ? `YOUTUBE_CLIENT_SECRET=${latest.youtubeClientSecret}` : '',
+      latest.youtubeRefreshToken ? `YOUTUBE_REFRESH_TOKEN=${latest.youtubeRefreshToken}` : '',
+      latest.tiktokClientKey ? `TIKTOK_CLIENT_KEY=${latest.tiktokClientKey}` : '',
+      latest.tiktokClientSecret ? `TIKTOK_CLIENT_SECRET=${latest.tiktokClientSecret}` : '',
+      latest.tiktokAccessToken ? `TIKTOK_ACCESS_TOKEN=${latest.tiktokAccessToken}` : '',
+      latest.tiktokRefreshToken ? `TIKTOK_REFRESH_TOKEN=${latest.tiktokRefreshToken}` : '',
+      `TIKTOK_POST_MODE=${latest.tiktokPostMode}`,
     ].filter(Boolean);
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
-      setMsg('✅ Template GitHub Secrets berhasil disalin ke clipboard! Tempel ke GitHub → Settings → Secrets and variables → Actions.');
+      setMsg('✅ Template GitHub Secrets (terbaru) berhasil disalin ke clipboard! Tempel ke GitHub → Settings → Secrets and variables → Actions.');
     } catch {
       setMsg('Gagal menyalin otomatis. Pastikan izin clipboard browser aktif.');
     }
